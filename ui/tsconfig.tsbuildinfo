@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/api/tauri.test.ts","./src/api/tauri.ts","./src/store/workspacestore.ts","./src/views/homeview.tsx"],"version":"5.9.3"}
