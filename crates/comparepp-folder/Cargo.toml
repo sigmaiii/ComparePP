@@ -1,0 +1,14 @@
+[package]
+name = "comparepp-folder"
+description = "Recursive folder comparison, binary verification, and sync planning engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+comparepp-core.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

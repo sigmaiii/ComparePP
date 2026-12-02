@@ -1,0 +1,17 @@
+[package]
+name = "comparepp-cli"
+description = "Command-line interface and Git difftool/mergetool launcher for ComparePP"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "comparepp"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+comparepp-core.workspace = true
+serde_json.workspace = true

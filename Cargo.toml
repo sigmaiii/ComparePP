@@ -1,0 +1,47 @@
+# ComparePP Cargo Workspace
+#
+# In Rust, a "workspace" groups multiple packages ("crates") so they share:
+#   1. A single `Cargo.lock` file (consistent dependency versions)
+#   2. A single `target/` build directory (faster incremental compilation)
+#   3. Shared metadata & dependency versions via `[workspace.package]` and `[workspace.dependencies]`
+
+[workspace]
+resolver = "2"
+members = [
+    "crates/comparepp-core",
+    "crates/comparepp-folder",
+    "crates/comparepp-diff",
+    "crates/comparepp-binary",
+    "crates/comparepp-cli",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["ComparePP Contributors"]
+
+[workspace.dependencies]
+# Serialization between Rust structs/enums and JSON (used across Tauri IPC and CLI)
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Idiomatic error handling: `thiserror` for library crates, `anyhow` for binaries
+thiserror = "2"
+anyhow = "1"
+
+# CLI argument parsing with derive macros
+clap = { version = "4", features = ["derive"] }
+
+# Internal workspace crates
+comparepp-core = { path = "crates/comparepp-core" }
+comparepp-folder = { path = "crates/comparepp-folder" }
+comparepp-diff = { path = "crates/comparepp-diff" }
+comparepp-binary = { path = "crates/comparepp-binary" }
+
+[profile.release]
+# Optimize binary size and runtime speed for release builds
+lto = "thin"
+codegen-units = 1
+strip = true

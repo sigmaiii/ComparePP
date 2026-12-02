@@ -1,0 +1,29 @@
+# Rust / Cargo build outputs
+/target/
+**/target/
+**/*.rs.bk
+
+# Frontend (Vite / React / Node)
+node_modules/
+ui/node_modules/
+ui/dist/
+ui/.vite/
+
+# Tauri generated / build artifacts
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/*.log
+.idea/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Local orchestrator/rig artifacts
+.rig/
