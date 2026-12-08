@@ -74,7 +74,7 @@ export function HomeView() {
   const removeBookmark = useWorkspaceStore((s) => s.removeBookmark);
 
   const [info, setInfo] = useState<AppInfo | null>(null);
-  const [pingName, setPingName] = useState("ComparePP");
+  const [pingName, setPingName] = useState("CompareApp");
   const [pingResult, setPingResult] = useState<PingResponse | null>(null);
   const [sniffResult, setSniffResult] = useState<SniffResponse | null>(null);
   const [endianness, setEndianness] = useState<Endianness>("little");
@@ -127,7 +127,7 @@ export function HomeView() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-50">
-            ComparePP
+            CompareApp
           </h1>
           <p className="mt-1 text-sm text-slate-400">
             Milestone 5 — UI Themes, Saved Bookmarks, Keyboard Shortcuts &amp; Typed IPC

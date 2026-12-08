@@ -20,7 +20,7 @@ pub use types::{AppInfo, ContentKind, LineEnding, SessionKind};
 /// and by `comparepp-cli info`.
 pub fn app_info() -> AppInfo {
     AppInfo {
-        name: "ComparePP".to_string(),
+        name: "CompareApp".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -40,7 +40,7 @@ mod tests {
     #[test]
     fn app_info_populates_expected_fields() {
         let info = app_info();
-        assert_eq!(info.name, "ComparePP");
+        assert_eq!(info.name, "CompareApp");
         assert!(!info.version.is_empty());
         assert!(!info.platform.is_empty());
         assert_eq!(info.capabilities.len(), 4);

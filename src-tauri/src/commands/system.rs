@@ -39,7 +39,7 @@ pub fn get_app_info(state: State<'_, AppState>) -> AppInfo {
 pub fn ping_engine(name: String, state: State<'_, AppState>) -> PingResponse {
     let call_count = state.record_ipc_call();
     let trimmed = name.trim();
-    let target = if trimmed.is_empty() { "ComparePP" } else { trimmed };
+    let target = if trimmed.is_empty() { "CompareApp" } else { trimmed };
     PingResponse {
         message: format!("Hello, {target}! Rust engine is online."),
         call_count,

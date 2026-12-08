@@ -1,4 +1,4 @@
-# ComparePP
+# CompareApp
 
 A fast, cross-platform desktop & CLI file, binary, and folder comparison tool inspired by **Beyond Compare**, built with **Rust**, **Tauri v2**, and **React / TypeScript / Vite**.
 
@@ -94,8 +94,8 @@ cargo run -p comparepp-cli -- merge <BASE> <LOCAL> <REMOTE> <OUTPUT>
 # Browser preview mode (uses typed fallback mocks when outside Tauri WebView)
 npm --prefix ui run dev
 
-# Full Tauri desktop app (requires MSVC toolchain on Windows)
-npm --prefix ui run tauri dev
+# Full Tauri desktop app (run from repo root; requires MSVC toolchain on Windows)
+.\ui\node_modules\.bin\tauri.cmd dev
 ```
 
 ---

@@ -68,7 +68,7 @@ export function isTauriRuntime(): boolean {
 export async function getAppInfo(): Promise<AppInfo> {
   if (!isTauriRuntime()) {
     return {
-      name: "ComparePP (Browser Preview)",
+      name: "CompareApp (Browser Preview)",
       version: "0.1.0",
       platform: "web",
       arch: "browser",
@@ -86,7 +86,7 @@ export async function getAppInfo(): Promise<AppInfo> {
 export async function pingEngine(name: string): Promise<PingResponse> {
   if (!isTauriRuntime()) {
     return {
-      message: `Hello, ${name || "ComparePP"}! (Browser preview mock — launch via Tauri for live Rust IPC.)`,
+      message: `Hello, ${name || "CompareApp"}! (Browser preview mock — launch via Tauri for live Rust IPC.)`,
       callCount: 0,
     };
   }

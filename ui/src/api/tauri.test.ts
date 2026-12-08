@@ -8,7 +8,7 @@ describe("tauri IPC client wrapper", () => {
 
   it("returns fallback app info outside Tauri runtime", async () => {
     const info = await getAppInfo();
-    expect(info.name).toContain("ComparePP");
+    expect(info.name).toContain("CompareApp");
     expect(info.capabilities).toContain("binary-hex-diff");
   });
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ComparePP",
+  "productName": "CompareApp",
   "version": "0.1.0",
   "identifier": "com.comparepp.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ComparePP",
+        "title": "CompareApp",
         "width": 1280,
         "height": 820,
         "minWidth": 900,

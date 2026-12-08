@@ -18,7 +18,7 @@ use comparepp_folder::{CompareRule, FolderCompareOptions};
 #[command(
     name = "comparepp",
     version,
-    about = "ComparePP — fast side-by-side file, binary, and folder comparison tool"
+    about = "CompareApp — fast side-by-side file, binary, and folder comparison tool"
 )]
 struct Cli {
     #[command(subcommand)]
