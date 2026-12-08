@@ -28,6 +28,10 @@ export function App() {
   }, [hydratePreferences]);
 
   useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme !== "light");
+  }, [theme]);
+
+  useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey) {
         if (e.key === "1") {
@@ -60,13 +64,13 @@ export function App() {
   return (
     <div
       className={`flex h-screen flex-col ${
-        isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
+        isLight ? "bg-sky-50 text-slate-900" : "bg-slate-950 text-slate-100"
       }`}
     >
       {/* Top tab strip (Beyond Compare-style multi-session workspace) */}
       <nav
         className={`flex items-center justify-between border-b px-2 pt-2 ${
-          isLight ? "border-slate-200 bg-slate-100" : "border-slate-800 bg-slate-900"
+          isLight ? "bg-indigo-50/80 border-slate-200" : "bg-slate-900 border-slate-800"
         }`}
       >
         <div className="flex items-center gap-1 overflow-x-auto">
@@ -78,7 +82,7 @@ export function App() {
                 className={`flex items-center gap-2 rounded-t-md border-x border-t px-3 py-1.5 text-xs transition ${
                   isActive
                     ? isLight
-                      ? "border-slate-300 bg-slate-50 text-slate-900 font-semibold shadow-sm"
+                      ? "border-slate-300 bg-white text-slate-900 font-semibold shadow-sm"
                       : "border-slate-700 bg-slate-950 text-slate-100"
                     : isLight
                     ? "border-transparent text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
@@ -135,39 +139,49 @@ export function App() {
 
       {/* Active tab content */}
       <main className="flex-1 overflow-auto">
-        {activeTab.kind === "home" ? (
-          <HomeView />
-        ) : activeTab.kind === "folder" ? (
-          <FolderCompareView />
-        ) : activeTab.kind === "text" ? (
-          <TextCompareView
-            key={activeTab.id}
-            initialLeftPath={activeTab.leftPath}
-            initialRightPath={activeTab.rightPath}
-          />
-        ) : activeTab.kind === "binary" ? (
-          <HexCompareView
-            key={activeTab.id}
-            initialLeftPath={activeTab.leftPath}
-            initialRightPath={activeTab.rightPath}
-          />
-        ) : activeTab.kind === "merge" ? (
-          <MergeCompareView
-            key={activeTab.id}
-            initialLeftPath={activeTab.leftPath}
-            initialRightPath={activeTab.rightPath}
-          />
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-            <h2 className="text-lg font-semibold text-slate-100">
-              {activeTab.title}
-            </h2>
-            <p className="mt-2 max-w-md text-sm text-slate-400">
-              Session tab scaffolding is active! This view will be implemented in its
-              dedicated milestone while keeping your other open tabs preserved in Zustand.
-            </p>
-          </div>
-        )}
+        {tabs.map((tab) => {
+          const isActive = tab.id === activeTab.id;
+          return (
+            <div
+              key={tab.id}
+              className={isActive ? "h-full overflow-auto flex flex-col" : "hidden"}
+            >
+              {tab.kind === "home" ? (
+                <HomeView />
+              ) : tab.kind === "folder" ? (
+                <FolderCompareView />
+              ) : tab.kind === "text" ? (
+                <TextCompareView
+                  key={tab.id}
+                  initialLeftPath={tab.leftPath}
+                  initialRightPath={tab.rightPath}
+                />
+              ) : tab.kind === "binary" ? (
+                <HexCompareView
+                  key={tab.id}
+                  initialLeftPath={tab.leftPath}
+                  initialRightPath={tab.rightPath}
+                />
+              ) : tab.kind === "merge" ? (
+                <MergeCompareView
+                  key={tab.id}
+                  initialLeftPath={tab.leftPath}
+                  initialRightPath={tab.rightPath}
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center p-8 text-center">
+                  <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                    {tab.title}
+                  </h2>
+                  <p className="mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">
+                    Session tab scaffolding is active! This view will be implemented in its
+                    dedicated milestone while keeping your other open tabs preserved in Zustand.
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </main>
     </div>
   );

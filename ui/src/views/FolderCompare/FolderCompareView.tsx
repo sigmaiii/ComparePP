@@ -24,6 +24,7 @@ import {
   planFolderSync,
   executeFolderSync,
   isTauriRuntime,
+  pickPath,
 } from "@/api/tauri";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 
@@ -33,6 +34,7 @@ export function FolderCompareView() {
   const [compareRule, setCompareRule] = useState<CompareRule>("metadata");
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<FolderCompareResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const [filterTab, setFilterTab] = useState<"all" | "diffs" | "same" | "orphans">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -53,6 +55,7 @@ export function FolderCompareView() {
     setIsLoading(true);
     setSyncReport(null);
     setSyncPlan(null);
+    setError(null);
     try {
       const res = await compareFolders(leftRoot, rightRoot, {
         rule: compareRule,
@@ -62,7 +65,9 @@ export function FolderCompareView() {
         caseSensitive: false,
       });
       setResult(res);
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Folder comparison failed: ${msg}`);
       console.error("Folder comparison failed:", err);
     } finally {
       setIsLoading(false);
@@ -93,12 +98,15 @@ export function FolderCompareView() {
   async function handleExecuteSync() {
     if (!syncPlan) return;
     setIsExecutingSync(true);
+    setError(null);
     try {
       const report = await executeFolderSync(leftRoot, rightRoot, syncPlan, useTrash);
       setSyncReport(report);
       // Re-run comparison to update tree
       await handleCompare();
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Sync execution failed: ${msg}`);
       console.error("Sync execution failed:", err);
     } finally {
       setIsExecutingSync(false);
@@ -133,15 +141,15 @@ export function FolderCompareView() {
   };
 
   return (
-    <div className="mx-auto flex h-full max-w-7xl flex-col p-6 space-y-6">
+    <div className="mx-auto flex h-full max-w-7xl flex-col p-6 space-y-4">
       {/* Top Header & Controls */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-800 bg-slate-900/80 p-5 shadow-lg">
+      <div className="flex flex-col gap-4 rounded-xl border border-indigo-200/80 bg-white/90 dark:border-slate-800 dark:bg-slate-900/80 p-5 shadow-lg">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <FolderGit2 className="h-6 w-6 text-sky-400" />
+            <FolderGit2 className="h-6 w-6 text-sky-500 dark:text-sky-400" />
             <div>
-              <h1 className="text-lg font-semibold text-slate-100">Folder Compare &amp; Sync</h1>
-              <p className="text-xs text-slate-400">
+              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Folder Compare &amp; Sync</h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Compare and synchronize directory trees using metadata, hashes, or binary byte-by-byte comparison.
               </p>
             </div>
@@ -150,8 +158,8 @@ export function FolderCompareView() {
             <span
               className={`rounded px-2 py-0.5 text-[11px] font-medium ${
                 isTauriRuntime()
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                  : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                  : "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30"
               }`}
             >
               {isTauriRuntime() ? "Tauri IPC Active" : "Browser Preview Mock"}
@@ -159,34 +167,71 @@ export function FolderCompareView() {
           </div>
         </div>
 
+        {error && (
+          <div className="flex items-center justify-between rounded-xl border border-rose-300 bg-rose-100 px-4 py-3 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 shadow-sm">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="rounded p-1 hover:bg-rose-200 dark:hover:bg-rose-900/60"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Path Inputs & Rule selector */}
-        <div className="grid gap-3 md:grid-cols-12 items-end pt-2">
+        <div className="grid gap-4 md:grid-cols-12 items-end pt-2">
           <div className="md:col-span-4">
-            <label className="mb-1 block text-xs font-medium text-slate-300">Left Folder Root</label>
-            <input
-              type="text"
-              value={leftRoot}
-              onChange={(e) => setLeftRoot(e.target.value)}
-              placeholder="C:/path/to/left"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
-            />
+            <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Left Folder Root</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={leftRoot}
+                onChange={(e) => setLeftRoot(e.target.value)}
+                placeholder="C:/path/to/left"
+                className="w-full rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none shadow-sm"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const p = await pickPath("folder", "Select Left Folder");
+                  if (p) setLeftRoot(p);
+                }}
+                className="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition shadow-sm"
+              >
+                Browse
+              </button>
+            </div>
           </div>
           <div className="md:col-span-4">
-            <label className="mb-1 block text-xs font-medium text-slate-300">Right Folder Root</label>
-            <input
-              type="text"
-              value={rightRoot}
-              onChange={(e) => setRightRoot(e.target.value)}
-              placeholder="C:/path/to/right"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
-            />
+            <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Right Folder Root</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={rightRoot}
+                onChange={(e) => setRightRoot(e.target.value)}
+                placeholder="C:/path/to/right"
+                className="w-full rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none shadow-sm"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const p = await pickPath("folder", "Select Right Folder");
+                  if (p) setRightRoot(p);
+                }}
+                className="rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition shadow-sm"
+              >
+                Browse
+              </button>
+            </div>
           </div>
           <div className="md:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-slate-300">Compare Rule</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Compare Rule</label>
             <select
               value={compareRule}
               onChange={(e) => setCompareRule(e.target.value as CompareRule)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none shadow-sm"
             >
               <option value="metadata">Metadata (Size + Mtime)</option>
               <option value="crc32">CRC32 Checksum</option>
@@ -199,7 +244,7 @@ export function FolderCompareView() {
               type="button"
               disabled={isLoading}
               onClick={handleCompare}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50 transition"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50 transition shadow"
             >
               {isLoading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
               Compare
@@ -208,7 +253,7 @@ export function FolderCompareView() {
               <button
                 type="button"
                 onClick={handleCancel}
-                className="inline-flex items-center justify-center rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20 transition"
+                className="inline-flex items-center justify-center rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300 hover:bg-rose-500/20 transition shadow-sm"
                 title="Cancel Scan"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />

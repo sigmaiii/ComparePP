@@ -4,16 +4,17 @@ A fast, cross-platform desktop & CLI file, binary, and folder comparison tool in
 
 ---
 
-## Features (Milestones 0–5 Complete)
+## Features (Milestones 0–6 Complete)
 
 - **Folder Compare & Safe Sync (`comparepp-folder`)**
   - Parallel recursive directory scanning (`walkdir` + `rayon`) with include/exclude glob filters (`globset`) and `AtomicBool` cancellation.
   - Selectable comparison rules: **Metadata** (size + timestamp tolerance), **CRC32**, **BLAKE3**, and **Byte-by-Byte Binary** (short-circuiting on size mismatch or first differing byte).
   - Bottom-up directory status bubbling (`Identical`, `Different`, `LeftOnly`, `RightOnly`, `TypeMismatch`, `Error`).
   - Dry-run **Sync Planner** (*Update* / *Mirror* Left ↔ Right) and safe execution routing deletions to the OS Recycle Bin (`trash`).
-- **Side-by-Side Text Compare & Editing (`comparepp-diff`)**
+- **Side-by-Side Text Compare, Editing & Undo/Redo (`comparepp-diff`)**
   - BOM & encoding detection (`encoding_rs`: UTF-8, UTF-16 LE/BE, Windows-1252 fallback) and line-ending preservation (`LF`/`CRLF`/`CR`).
   - 2-way Myers diff (`similar`) with aligned phantom spacer rows, UTF-8-safe intra-line character highlights, ignore whitespace/EOL/case options, hunk navigation, hunk copy (`→` / `←`), and inline editing.
+  - Live editable Left/Right panes in Edit Mode with a 50-entry Undo/Redo history stack (`Ctrl+Z` / `Ctrl+Y`).
   - Double-clicking a file in **Folder Compare** opens it directly in a **Text Compare** tab.
 - **Side-by-Side Hex / Binary Compare & Resync (`comparepp-binary`)**
   - Windowed/paged reads (`Seek` + buffered I/O) and 64 KB streaming diff-map scanning with chunk-boundary range merging and cancellation.
@@ -22,9 +23,12 @@ A fast, cross-platform desktop & CLI file, binary, and folder comparison tool in
 - **3-Way Merge & Git CLI (`comparepp-diff` + `comparepp-cli`)**
   - 4-pane 3-way merge (*Left / Base / Right* + editable *Merged Output*) with auto-resolution of non-conflicting and identical concurrent edits, conflict navigation, and one-click conflict resolution (*Take Left*, *Take Right*, *Take Both*, *Take Base*).
   - Standalone `comparepp` CLI supporting `info`, `folder`, `diff` (text & `--binary`), and `merge` with standard exit codes (`0` = identical/clean merge, `1` = differences/conflicts) for `git difftool` and `git mergetool`.
-- **Polish, Persistence, Themes & Shortcuts (`comparepp-core`, `src-tauri`, `ui`)**
-  - JSON user preferences (`config.rs`) persisting theme mode (`Dark`, `Light`, `System`), saved session bookmarks, and recent sessions.
-  - React Dark/Light theme toggle (`Sun` / `Moon`) and interactive **Saved Bookmarks** panel on the Home view.
+- **Quality of Life, Persistence, Themes & UX Hardening (`comparepp-core`, `src-tauri`, `ui`)**
+  - Mounted tab persistence (`I-001`) preserving paths, results, and scroll positions across tab switches.
+  - Dismissible error banners (`I-002`) across all comparison views.
+  - Native OS file & folder dialog pickers (`QoL-001`) via `rfd` and Browse buttons across all views.
+  - Pastel Light Mode surfaces and high-contrast dark text (`QoL-002`) with reactive theme toggle (`Sun` / `Moon`) and JSON configuration persistence (`config.rs`).
+  - Interactive **Saved Bookmarks** panel on the Home view.
   - Global keyboard shortcuts (`Ctrl+1`–`4` for opening session tabs, `Ctrl+W` for closing active tab).
   - Cross-platform **GitHub Actions CI** workflow (`.github/workflows/ci.yml`) validating Rust and UI tests across Linux, macOS, and Windows.
 
@@ -41,8 +45,8 @@ ComparePP/
 │   ├── comparepp-diff/           # 2-way text diff, encoding, inline spans, 3-way merge
 │   ├── comparepp-binary/         # Paged binary reader, diff-map scanner, inspector, resync, patcher
 │   └── comparepp-cli/            # `comparepp` CLI binary (terminal & Git integration)
-├── src-tauri/                    # Tauri v2 desktop shell, AppState, IPC commands (including config & resync)
-├── ui/                           # React 19 + TypeScript + Vite + Tailwind v4 + Zustand UI (themes & bookmarks)
+├── src-tauri/                    # Tauri v2 desktop shell, AppState, IPC commands (including config, resync, rfd)
+├── ui/                           # React 19 + TypeScript + Vite + Tailwind v4 + Zustand UI (tab state, themes & bookmarks)
 └── docs/
     ├── PLAN.md                   # Architecture & phased implementation roadmap
     ├── Milestone0/               # Foundation & scaffolding docs
@@ -50,7 +54,8 @@ ComparePP/
     ├── Milestone2/               # Side-by-Side Text Compare docs
     ├── Milestone3/               # Hex / Binary Compare docs
     ├── Milestone4/               # 3-Way Merge & Git CLI docs
-    └── Milestone5/               # Polish, Performance, Persistence & Packaging docs
+    ├── Milestone5/               # Polish, Performance, Persistence & Packaging docs
+    └── Milestone6/               # Quality of Life & UX Hardening docs
 ```
 
 ---
@@ -103,8 +108,8 @@ npm --prefix ui run dev
 ## Running Tests & Verification
 
 ```bash
-# Rust core & CLI unit/integration tests (65 tests)
-cargo test -p comparepp-core -p comparepp-folder -p comparepp-diff -p comparepp-binary -p comparepp-cli
+# Rust core & CLI unit/integration tests (66 tests)
+cargo test --workspace
 
 # Tauri desktop crate type-check
 cargo check -p comparepp-desktop
@@ -145,3 +150,4 @@ Once `comparepp` is built and on your `PATH`, add the following to your `~/.gitc
 - [Milestone 3 — Hex / Binary Compare](docs/Milestone3/README.md)
 - [Milestone 4 — 3-Way Merge & Git CLI](docs/Milestone4/README.md)
 - [Milestone 5 — Polish, Performance, Persistence & Packaging](docs/Milestone5/README.md)
+- [Milestone 6 — Quality of Life & UX Hardening](docs/Milestone6/README.md)

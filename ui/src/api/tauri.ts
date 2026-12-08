@@ -857,6 +857,12 @@ export async function resolveMergeConflict(
   });
 }
 
+let mockPreviewPreferences: UserPreferences = {
+  theme: "dark",
+  savedSessions: [],
+  recentSessions: [],
+};
+
 export async function loadPreferences(): Promise<UserPreferences> {
   if (!isTauriRuntime()) {
     try {
@@ -867,17 +873,14 @@ export async function loadPreferences(): Promise<UserPreferences> {
     } catch {
       // ignore
     }
-    return {
-      theme: "dark",
-      savedSessions: [],
-      recentSessions: [],
-    };
+    return mockPreviewPreferences;
   }
   return invoke<UserPreferences>("load_preferences_cmd");
 }
 
 export async function savePreferences(prefs: UserPreferences): Promise<void> {
   if (!isTauriRuntime()) {
+    mockPreviewPreferences = JSON.parse(JSON.stringify(prefs));
     try {
       localStorage.setItem("comparepp_preferences", JSON.stringify(prefs));
     } catch {
@@ -953,4 +956,14 @@ export async function resyncBinarySample(
     windowSize,
     minMatch,
   });
+}
+
+export async function pickPath(
+  kind: "file" | "folder",
+  title?: string,
+): Promise<string | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<string | null>("pick_path_cmd", { kind, title });
 }

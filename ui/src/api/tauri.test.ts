@@ -1,7 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeEach } from "vitest";
 import { compareFolders, diffTextFiles, diffTextStrings, getAppInfo, isTauriRuntime, pingEngine, planFolderSync, sniffSample, scanBinaryDiff, readBinaryPage, mergeTextStrings, resolveMergeConflict, loadPreferences, savePreferences, resyncBinarySample } from "./tauri";
 
 describe("tauri IPC client wrapper", () => {
+  beforeEach(() => {
+    try {
+      localStorage.clear();
+    } catch {
+      // ignore
+    }
+  });
   it("detects non-Tauri jsdom test runtime safely", () => {
     expect(isTauriRuntime()).toBe(false);
   });
