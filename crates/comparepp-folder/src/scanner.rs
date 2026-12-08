@@ -11,7 +11,7 @@ use comparepp_core::{CompareError, Result};
 use crate::{aggregate_directory_status, validate_root_path, CompareRule, EntryStatus, FolderCompareSummary, FolderEntry, SideMetadata};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct FolderCompareOptions {
     pub rule: CompareRule,
     pub timestamp_tolerance_secs: u64,

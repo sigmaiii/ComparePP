@@ -46,7 +46,7 @@ pub enum DiffHunkKind {
 
 /// Configuration options controlling text comparison sensitivity.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct TextDiffOptions {
     pub ignore_whitespace: bool,
     pub ignore_line_endings: bool,
