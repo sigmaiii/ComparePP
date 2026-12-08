@@ -9,6 +9,9 @@ authors.workspace = true
 [dependencies]
 comparepp-core.workspace = true
 serde.workspace = true
+similar.workspace = true
+encoding_rs.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+tempfile.workspace = true
