@@ -19,6 +19,7 @@ pub fn run() {
             commands::system::ping_engine,
             commands::system::sniff_sample,
             commands::system::inspect_sample_bytes,
+            commands::system::pick_path_cmd,
             commands::folder::compare_folders_cmd,
             commands::folder::cancel_folder_scan,
             commands::folder::plan_folder_sync,

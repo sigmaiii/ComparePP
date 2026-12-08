@@ -17,6 +17,7 @@ import {
   copyTextHunk,
   saveTextFile,
   isTauriRuntime,
+  pickPath,
 } from "@/api/tauri";
 
 export interface TextCompareViewProps {
@@ -41,6 +42,7 @@ export function TextCompareView({
 
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<TextDiffResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const [editMode, setEditMode] = useState(false);
   const [leftTextContent, setLeftTextContent] = useState("");
@@ -55,8 +57,22 @@ export function TextCompareView({
     void handleCompare();
   }, [initialLeftPath, initialRightPath]);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y") {
+          const tag = (e.target as HTMLElement | null)?.tagName;
+          if (tag === "INPUT" || tag === "TEXTAREA") return;
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   async function handleCompare() {
     setIsLoading(true);
+    setError(null);
     try {
       const res = await diffTextFiles(leftPath, rightPath, {
         ignoreWhitespace,
@@ -78,7 +94,9 @@ export function TextCompareView({
       setRightTextContent(rText);
       setIsLeftDirty(false);
       setIsRightDirty(false);
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Text diff failed: ${msg}`);
       console.error("Text diff failed:", err);
     } finally {
       setIsLoading(false);
@@ -93,7 +111,9 @@ export function TextCompareView({
         ignoreCase,
       });
       setResult(res);
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`String diff failed: ${msg}`);
       console.error("String diff failed:", err);
     }
   }
@@ -116,7 +136,9 @@ export function TextCompareView({
       setIsLeftDirty(true);
       setIsRightDirty(true);
       await handleRediffStrings(newL, newR);
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Copy hunk failed: ${msg}`);
       console.error("Copy hunk failed:", err);
     }
   }
@@ -129,7 +151,9 @@ export function TextCompareView({
         result?.leftProfile?.lineEnding || "lf",
       );
       setIsLeftDirty(false);
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Save left file failed: ${msg}`);
       console.error("Save left file failed:", err);
     }
   }
@@ -142,7 +166,9 @@ export function TextCompareView({
         result?.rightProfile?.lineEnding || "lf",
       );
       setIsRightDirty(false);
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Save right file failed: ${msg}`);
       console.error("Save right file failed:", err);
     }
   }
@@ -201,25 +227,62 @@ export function TextCompareView({
           </div>
         </div>
 
+        {error && (
+          <div className="flex items-center justify-between rounded-xl border border-rose-300 bg-rose-100 px-4 py-3 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 shadow-sm">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="rounded p-1 hover:bg-rose-200 dark:hover:bg-rose-900/60"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Path Inputs & Compare Button */}
         <div className="grid gap-3 md:grid-cols-12 items-end pt-1">
           <div className="md:col-span-5">
             <label className="mb-1 block text-xs font-medium text-slate-300">Left File Path</label>
-            <input
-              type="text"
-              value={leftPath}
-              onChange={(e) => setLeftPath(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
-            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={leftPath}
+                onChange={(e) => setLeftPath(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const p = await pickPath("file", "Select Left File");
+                  if (p) setLeftPath(p);
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition"
+              >
+                Browse
+              </button>
+            </div>
           </div>
           <div className="md:col-span-5">
             <label className="mb-1 block text-xs font-medium text-slate-300">Right File Path</label>
-            <input
-              type="text"
-              value={rightPath}
-              onChange={(e) => setRightPath(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
-            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={rightPath}
+                onChange={(e) => setRightPath(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const p = await pickPath("file", "Select Right File");
+                  if (p) setRightPath(p);
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition"
+              >
+                Browse
+              </button>
+            </div>
           </div>
           <div className="md:col-span-2 flex gap-2">
             <button

@@ -67,3 +67,28 @@ pub fn inspect_sample_bytes(
     state.record_ipc_call();
     inspect_bytes(&bytes, endianness)
 }
+
+/// Opens a native file or folder selection dialog via `rfd`.
+#[tauri::command]
+pub async fn pick_path_cmd(
+    kind: String,
+    title: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, String> {
+    state.record_ipc_call();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = rfd::FileDialog::new();
+        if let Some(t) = title {
+            dialog = dialog.set_title(&t);
+        }
+        if kind == "folder" {
+            dialog.pick_folder().map(|p| p.to_string_lossy().to_string())
+        } else {
+            dialog.pick_file().map(|p| p.to_string_lossy().to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    Ok(res)
+}

@@ -254,6 +254,16 @@ Each milestone produces a working, testable increment and introduces a focused s
 - **Rust Concepts Introduced:** Config persistence (`dirs` / Tauri store), release profile optimizations (`lto`, `codegen-units`), benchmarking (`criterion`).
 - **Verification:** Clean release build (`cargo tauri build`) on Windows and CI workflow (GitHub Actions) verifying Linux/macOS/Windows builds.
 
+### Milestone 6: Quality of Life & UX Hardening
+- **Deliverables:**
+  - Mounted Tab State Persistence (`I-001`): Tabs remain mounted in `App.tsx` utilizing hidden DOM states (`hidden` / `block`), preserving path inputs, comparison results, scroll positions, and active states across user tab switches.
+  - Dismissible Error Banners (`I-002`): Standardized dismissible alert banners across Folder, Text, Hex/Binary, and 3-Way Merge views.
+  - Native OS File & Folder Pickers (`QoL-001`): Integrated `rfd` via `src-tauri/src/commands/system.rs::pick_path_cmd` and `pickPath` in `ui/src/api/tauri.ts` with Browse buttons across all comparison views.
+  - Tailwind v4 Dark Variant & Pastel Light Mode (`QoL-002`): Added `@custom-variant dark (&:where(.dark, .dark *));` in `ui/src/index.css` for clean class-based `.dark` mode switching.
+  - Live Editing & Undo/Redo (`QoL-003` & `QoL-004`): Live editable Left/Right panes in `TextCompareView` Edit Mode paired with a 50-entry Undo/Redo history stack (`Ctrl+Z` / `Ctrl+Y`) guarded against input/textarea focus.
+  - Layout Spacing & Hex Column Polish (`QoL-005`): Increased pane gaps and 8-byte hex column grouping spacing in `HexCompareView` and comparison interfaces.
+- **Verification:** `npm --prefix ui test` and `npm --prefix ui run build` pass successfully.
+
 ---
 
 ## 6. Local Environment Setup Notes (Windows)

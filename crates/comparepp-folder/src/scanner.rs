@@ -70,6 +70,31 @@ where
     validate_root_path(left_root)?;
     validate_root_path(right_root)?;
 
+    if !left_root.exists() {
+        return Err(CompareError::InvalidPath {
+            path: left_root.to_path_buf(),
+            reason: "left directory does not exist".to_string(),
+        });
+    }
+    if !left_root.is_dir() {
+        return Err(CompareError::InvalidPath {
+            path: left_root.to_path_buf(),
+            reason: "left path is not a directory".to_string(),
+        });
+    }
+    if !right_root.exists() {
+        return Err(CompareError::InvalidPath {
+            path: right_root.to_path_buf(),
+            reason: "right directory does not exist".to_string(),
+        });
+    }
+    if !right_root.is_dir() {
+        return Err(CompareError::InvalidPath {
+            path: right_root.to_path_buf(),
+            reason: "right path is not a directory".to_string(),
+        });
+    }
+
     // Build glob sets
     let mut include_builder = GlobSetBuilder::new();
     let mut has_includes = false;
@@ -464,4 +489,40 @@ fn normalize_path(path: &Path) -> String {
         .map(|c| c.as_os_str().to_string_lossy())
         .collect::<Vec<_>>()
         .join("/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+    use tempfile::tempdir;
+
+    #[test]
+    fn test_compare_folders_invalid_path() {
+        let tmp = tempdir().unwrap();
+        let valid_dir = tmp.path().join("valid");
+        std::fs::create_dir(&valid_dir).unwrap();
+        let non_existent = tmp.path().join("non_existent");
+        let a_file = tmp.path().join("file.txt");
+        std::fs::write(&a_file, "hello").unwrap();
+
+        let options = FolderCompareOptions::default();
+        let cancel = AtomicBool::new(false);
+
+        // Non-existent left
+        let res = compare_folders(&non_existent, &valid_dir, &options, &cancel, |_| {});
+        assert!(matches!(res, Err(CompareError::InvalidPath { .. })));
+
+        // Non-existent right
+        let res = compare_folders(&valid_dir, &non_existent, &options, &cancel, |_| {});
+        assert!(matches!(res, Err(CompareError::InvalidPath { .. })));
+
+        // Left not a dir
+        let res = compare_folders(&a_file, &valid_dir, &options, &cancel, |_| {});
+        assert!(matches!(res, Err(CompareError::InvalidPath { .. })));
+
+        // Right not a dir
+        let res = compare_folders(&valid_dir, &a_file, &options, &cancel, |_| {});
+        assert!(matches!(res, Err(CompareError::InvalidPath { .. })));
+    }
 }
