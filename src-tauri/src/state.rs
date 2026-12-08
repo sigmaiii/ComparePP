@@ -4,14 +4,27 @@
 //! must be `Send + Sync`. We use `AtomicU64` for lock-free counters and `Mutex<T>`
 //! when interior mutability is needed for collections.
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// Shared state registered with `tauri::Builder::manage(AppState::default())`.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct AppState {
     ipc_call_count: AtomicU64,
     recent_sessions: Mutex<Vec<String>>,
+    folder_scan_cancel: Arc<AtomicBool>,
+    binary_scan_cancel: Arc<AtomicBool>,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self {
+            ipc_call_count: AtomicU64::new(0),
+            recent_sessions: Mutex::new(Vec::new()),
+            folder_scan_cancel: Arc::new(AtomicBool::new(false)),
+            binary_scan_cancel: Arc::new(AtomicBool::new(false)),
+        }
+    }
 }
 
 impl AppState {
@@ -40,6 +53,46 @@ impl AppState {
             .lock()
             .map(|guard| guard.clone())
             .unwrap_or_default()
+    }
+
+    /// Returns a cloned reference to the folder scan cancellation token.
+    pub fn folder_cancel_token(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.folder_scan_cancel)
+    }
+
+    /// Resets the folder scan cancellation flag to false.
+    pub fn reset_folder_cancel(&self) {
+        self.folder_scan_cancel.store(false, Ordering::Relaxed);
+    }
+
+    /// Alias for reset_folder_cancel.
+    pub fn reset_folder_cancel_token(&self) {
+        self.reset_folder_cancel();
+    }
+
+    /// Signals cancellation for any active folder scan.
+    pub fn cancel_folder_scan(&self) {
+        self.folder_scan_cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// Returns a cloned reference to the binary scan cancellation token.
+    pub fn binary_cancel_token(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.binary_scan_cancel)
+    }
+
+    /// Resets the binary scan cancellation flag to false.
+    pub fn reset_binary_cancel(&self) {
+        self.binary_scan_cancel.store(false, Ordering::Relaxed);
+    }
+
+    /// Alias for reset_binary_cancel.
+    pub fn reset_binary_cancel_token(&self) {
+        self.reset_binary_cancel();
+    }
+
+    /// Signals cancellation for any active binary scan.
+    pub fn cancel_binary_scan(&self) {
+        self.binary_scan_cancel.store(true, Ordering::Relaxed);
     }
 }
 

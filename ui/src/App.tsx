@@ -1,6 +1,10 @@
 import { X } from "lucide-react";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { HomeView } from "@/views/HomeView";
+import { FolderCompareView } from "@/views/FolderCompare/FolderCompareView";
+import { TextCompareView } from "@/views/TextCompare/TextCompareView";
+import { HexCompareView } from "@/views/HexCompare/HexCompareView";
+import { MergeCompareView } from "@/views/MergeCompare/MergeCompareView";
 
 export function App() {
   const { tabs, activeTabId, setActiveTab, closeTab } = useWorkspaceStore();
@@ -47,6 +51,26 @@ export function App() {
       <main className="flex-1 overflow-auto">
         {activeTab.kind === "home" ? (
           <HomeView />
+        ) : activeTab.kind === "folder" ? (
+          <FolderCompareView />
+        ) : activeTab.kind === "text" ? (
+          <TextCompareView
+            key={activeTab.id}
+            initialLeftPath={activeTab.leftPath}
+            initialRightPath={activeTab.rightPath}
+          />
+        ) : activeTab.kind === "binary" ? (
+          <HexCompareView
+            key={activeTab.id}
+            initialLeftPath={activeTab.leftPath}
+            initialRightPath={activeTab.rightPath}
+          />
+        ) : activeTab.kind === "merge" ? (
+          <MergeCompareView
+            key={activeTab.id}
+            initialLeftPath={activeTab.leftPath}
+            initialRightPath={activeTab.rightPath}
+          />
         ) : (
           <div className="flex h-full flex-col items-center justify-center p-8 text-center">
             <h2 className="text-lg font-semibold text-slate-100">

@@ -19,6 +19,21 @@ pub fn run() {
             commands::system::ping_engine,
             commands::system::sniff_sample,
             commands::system::inspect_sample_bytes,
+            commands::folder::compare_folders_cmd,
+            commands::folder::cancel_folder_scan,
+            commands::folder::plan_folder_sync,
+            commands::folder::execute_folder_sync,
+            commands::text_diff::diff_text_files_cmd,
+            commands::text_diff::diff_text_strings_cmd,
+            commands::text_diff::copy_text_hunk_cmd,
+            commands::text_diff::save_text_file_cmd,
+            commands::binary_diff::scan_binary_diff_cmd,
+            commands::binary_diff::cancel_binary_scan,
+            commands::binary_diff::read_binary_page_cmd,
+            commands::binary_diff::copy_binary_range_cmd,
+            commands::merge::merge_text_files_cmd,
+            commands::merge::merge_text_strings_cmd,
+            commands::merge::resolve_merge_conflict_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ComparePP Tauri application");

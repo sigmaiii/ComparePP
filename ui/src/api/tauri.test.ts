@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAppInfo, isTauriRuntime, pingEngine, sniffSample } from "./tauri";
+import { compareFolders, diffTextFiles, diffTextStrings, getAppInfo, isTauriRuntime, pingEngine, planFolderSync, sniffSample, scanBinaryDiff, readBinaryPage, mergeTextStrings, resolveMergeConflict } from "./tauri";
 
 describe("tauri IPC client wrapper", () => {
   it("detects non-Tauri jsdom test runtime safely", () => {
@@ -21,5 +21,60 @@ describe("tauri IPC client wrapper", () => {
     const res = await sniffSample([0x89, 0x50, 0x4e, 0x47, 0x00]);
     expect(res.contentKind).toBe("binary");
     expect(res.byteLength).toBe(5);
+  });
+
+  it("returns browser preview mock folder compare result", async () => {
+    const res = await compareFolders("C:/left", "C:/right");
+    expect(res.entries.length).toBeGreaterThan(0);
+    expect(res.summary.identical).toBe(1);
+    expect(res.leftRoot).toBe("C:/left");
+  });
+
+  it("plans folder sync correctly in browser preview mode", async () => {
+    const res = await compareFolders("C:/left", "C:/right");
+    const plan = await planFolderSync(res, "mirrorLeftToRight");
+    expect(plan.preset).toBe("mirrorLeftToRight");
+    expect(plan.actions.length).toBeGreaterThan(0);
+  });
+
+  it("diffs text files correctly in browser preview mode", async () => {
+    const res = await diffTextFiles("C:/left.txt", "C:/right.txt");
+    expect(res.rows.length).toBeGreaterThan(0);
+    expect(res.leftEncoding).toBe("utf-8");
+  });
+
+  it("diffs text strings correctly in browser preview mode", async () => {
+    const res = await diffTextStrings("line1\nline2", "line1\nline3");
+    expect(res.equalLines).toBe(1);
+    expect(res.changedHunks).toBe(1);
+  });
+
+  it("scans binary diff correctly in browser preview mode", async () => {
+    const res = await scanBinaryDiff("C:/left.bin", "C:/right.bin");
+    expect(res.leftLength).toBe(1024);
+    expect(res.diffRanges.length).toBeGreaterThan(0);
+  });
+
+  it("reads binary page correctly in browser preview mode", async () => {
+    const page = await readBinaryPage("C:/left.bin", "C:/right.bin", 0, 256);
+    expect(page.offset).toBe(0);
+    expect(page.leftBytes.length).toBe(256);
+    expect(page.diffIndices.length).toBeGreaterThan(0);
+  });
+
+  it("merges text strings with conflicts in browser preview mode", async () => {
+    const res = await mergeTextStrings("line1\nline2", "line1\nleft_change", "line1\nright_change");
+    expect(res.conflictCount).toBe(1);
+    expect(res.regions.length).toBe(2);
+    expect(res.mergedText).toContain("<<<<<<< LOCAL");
+  });
+
+  it("resolves merge conflict correctly in browser preview mode", async () => {
+    const res = await mergeTextStrings("line1\nline2", "line1\nleft_change", "line1\nright_change");
+    const conflictRegion = res.regions.find((r) => r.resolution === "conflict");
+    expect(conflictRegion).toBeDefined();
+    const resolved = await resolveMergeConflict(res, conflictRegion!.id, "takeLeft");
+    expect(resolved.conflictCount).toBe(0);
+    expect(resolved.mergedText).toContain("left_change");
   });
 });

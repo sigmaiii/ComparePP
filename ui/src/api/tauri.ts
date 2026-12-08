@@ -103,3 +103,734 @@ export async function inspectSampleBytes(
   }
   return invoke<ByteInspection>("inspect_sample_bytes", { bytes, endianness });
 }
+
+export type CompareRule = "metadata" | "crc32" | "blake3" | "binaryByteByByte";
+
+export type EntryStatus =
+  | "identical"
+  | "different"
+  | "leftOnly"
+  | "rightOnly"
+  | "typeMismatch"
+  | "error";
+
+export interface SideMetadata {
+  size: number;
+  modifiedUnixSecs: number | null;
+  isDir: boolean;
+}
+
+export interface FolderEntry {
+  relativePath: string;
+  status: EntryStatus;
+  left: SideMetadata | null;
+  right: SideMetadata | null;
+}
+
+export interface FolderCompareSummary {
+  identical: number;
+  different: number;
+  leftOnly: number;
+  rightOnly: number;
+  typeMismatch: number;
+  errors: number;
+}
+
+export interface FolderCompareOptions {
+  rule: CompareRule;
+  timestampToleranceSecs: number;
+  includeGlobs: string[];
+  excludeGlobs: string[];
+  caseSensitive: boolean;
+}
+
+export interface FolderCompareResult {
+  entries: FolderEntry[];
+  summary: FolderCompareSummary;
+  leftRoot: string;
+  rightRoot: string;
+  cancelled: boolean;
+}
+
+export type SyncPreset =
+  | "updateLeftToRight"
+  | "updateRightToLeft"
+  | "mirrorLeftToRight"
+  | "mirrorRightToLeft";
+
+export type SyncActionKind =
+  | "copyLeftToRight"
+  | "copyRightToLeft"
+  | "overwriteLeftToRight"
+  | "overwriteRightToLeft"
+  | "deleteLeft"
+  | "deleteRight"
+  | "createDirLeft"
+  | "createDirRight";
+
+export interface SyncAction {
+  relativePath: string;
+  kind: SyncActionKind;
+  size: number | null;
+}
+
+export interface SyncPlan {
+  preset: SyncPreset;
+  actions: SyncAction[];
+  totalBytes: number;
+}
+
+export interface SyncExecutionReport {
+  succeeded: number;
+  failed: [string, string][];
+}
+
+export async function compareFolders(
+  leftRoot: string,
+  rightRoot: string,
+  options?: Partial<FolderCompareOptions>,
+): Promise<FolderCompareResult> {
+  if (!isTauriRuntime()) {
+    return {
+      leftRoot: leftRoot || "C:/LeftFolder",
+      rightRoot: rightRoot || "C:/RightFolder",
+      cancelled: false,
+      entries: [
+        { relativePath: "src/main.rs", status: "identical", left: { size: 1240, modifiedUnixSecs: 1700000000, isDir: false }, right: { size: 1240, modifiedUnixSecs: 1700000000, isDir: false } },
+        { relativePath: "src/lib.rs", status: "different", left: { size: 3420, modifiedUnixSecs: 1700000100, isDir: false }, right: { size: 3100, modifiedUnixSecs: 1700000050, isDir: false } },
+        { relativePath: "README.md", status: "leftOnly", left: { size: 512, modifiedUnixSecs: 1700000000, isDir: false }, right: null },
+        { relativePath: "target", status: "rightOnly", left: null, right: { size: 0, modifiedUnixSecs: 1700000000, isDir: true } },
+        { relativePath: "Cargo.lock", status: "typeMismatch", left: { size: 1500, modifiedUnixSecs: 1700000000, isDir: false }, right: { size: 0, modifiedUnixSecs: 1700000000, isDir: true } },
+      ],
+      summary: {
+        identical: 1,
+        different: 1,
+        leftOnly: 1,
+        rightOnly: 1,
+        typeMismatch: 1,
+        errors: 0,
+      },
+    };
+  }
+  return invoke<FolderCompareResult>("compare_folders_cmd", {
+    leftRoot,
+    rightRoot,
+    options,
+  });
+}
+
+export async function cancelFolderScan(): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invoke<void>("cancel_folder_scan");
+}
+
+export async function planFolderSync(
+  result: FolderCompareResult,
+  preset: SyncPreset,
+): Promise<SyncPlan> {
+  if (!isTauriRuntime()) {
+    const actions: SyncAction[] = [];
+    let totalBytes = 0;
+    for (const entry of result.entries) {
+      const lIsDir = entry.left?.isDir ?? false;
+      const rIsDir = entry.right?.isDir ?? false;
+      switch (preset) {
+        case "updateLeftToRight":
+          if (entry.status === "leftOnly") {
+            if (lIsDir) {
+              actions.push({ relativePath: entry.relativePath, kind: "createDirRight", size: null });
+            } else if (entry.left) {
+              totalBytes += entry.left.size;
+              actions.push({ relativePath: entry.relativePath, kind: "copyLeftToRight", size: entry.left.size });
+            }
+          } else if (entry.status === "different" && !lIsDir && !rIsDir) {
+            if (entry.left) {
+              totalBytes += entry.left.size;
+              actions.push({ relativePath: entry.relativePath, kind: "overwriteLeftToRight", size: entry.left.size });
+            }
+          }
+          break;
+        case "updateRightToLeft":
+          if (entry.status === "rightOnly") {
+            if (rIsDir) {
+              actions.push({ relativePath: entry.relativePath, kind: "createDirLeft", size: null });
+            } else if (entry.right) {
+              totalBytes += entry.right.size;
+              actions.push({ relativePath: entry.relativePath, kind: "copyRightToLeft", size: entry.right.size });
+            }
+          } else if (entry.status === "different" && !lIsDir && !rIsDir) {
+            if (entry.right) {
+              totalBytes += entry.right.size;
+              actions.push({ relativePath: entry.relativePath, kind: "overwriteRightToLeft", size: entry.right.size });
+            }
+          }
+          break;
+        case "mirrorLeftToRight":
+          if (entry.status === "leftOnly") {
+            if (lIsDir) {
+              actions.push({ relativePath: entry.relativePath, kind: "createDirRight", size: null });
+            } else if (entry.left) {
+              totalBytes += entry.left.size;
+              actions.push({ relativePath: entry.relativePath, kind: "copyLeftToRight", size: entry.left.size });
+            }
+          } else if (entry.status === "different" && !lIsDir && !rIsDir) {
+            if (entry.left) {
+              totalBytes += entry.left.size;
+              actions.push({ relativePath: entry.relativePath, kind: "overwriteLeftToRight", size: entry.left.size });
+            }
+          } else if (entry.status === "rightOnly") {
+            actions.push({ relativePath: entry.relativePath, kind: "deleteRight", size: entry.right?.size ?? null });
+          }
+          break;
+        case "mirrorRightToLeft":
+          if (entry.status === "rightOnly") {
+            if (rIsDir) {
+              actions.push({ relativePath: entry.relativePath, kind: "createDirLeft", size: null });
+            } else if (entry.right) {
+              totalBytes += entry.right.size;
+              actions.push({ relativePath: entry.relativePath, kind: "copyRightToLeft", size: entry.right.size });
+            }
+          } else if (entry.status === "different" && !lIsDir && !rIsDir) {
+            if (entry.right) {
+              totalBytes += entry.right.size;
+              actions.push({ relativePath: entry.relativePath, kind: "overwriteRightToLeft", size: entry.right.size });
+            }
+          } else if (entry.status === "leftOnly") {
+            actions.push({ relativePath: entry.relativePath, kind: "deleteLeft", size: entry.left?.size ?? null });
+          }
+          break;
+      }
+    }
+    return { preset, actions, totalBytes };
+  }
+  return invoke<SyncPlan>("plan_folder_sync", { result, preset });
+}
+
+export async function executeFolderSync(
+  leftRoot: string,
+  rightRoot: string,
+  plan: SyncPlan,
+  useTrash: boolean,
+): Promise<SyncExecutionReport> {
+  if (!isTauriRuntime()) {
+    return {
+      succeeded: plan.actions.length,
+      failed: [],
+    };
+  }
+  return invoke<SyncExecutionReport>("execute_folder_sync", {
+    leftRoot,
+    rightRoot,
+    plan,
+    useTrash,
+  });
+}
+
+export interface DocumentProfile {
+  contentKind: ContentKind;
+  lineEnding: LineEnding;
+}
+
+export type DiffHunkKind = "equal" | "insert" | "delete" | "replace";
+
+export interface TextDiffOptions {
+  ignoreWhitespace: boolean;
+  ignoreLineEndings: boolean;
+  ignoreCase: boolean;
+}
+
+export interface InlineSpan {
+  start: number;
+  end: number;
+  changed: boolean;
+}
+
+export interface AlignedRow {
+  kind: DiffHunkKind;
+  leftLineNumber: number | null;
+  rightLineNumber: number | null;
+  leftText: string | null;
+  rightText: string | null;
+  leftInline: InlineSpan[];
+  rightInline: InlineSpan[];
+}
+
+export interface DiffHunk {
+  id: number;
+  kind: DiffHunkKind;
+  startRow: number;
+  endRow: number;
+}
+
+export type CopyDirection = "leftToRight" | "rightToLeft";
+
+export interface TextDiffResult {
+  rows: AlignedRow[];
+  hunks: DiffHunk[];
+  leftProfile: DocumentProfile;
+  rightProfile: DocumentProfile;
+  leftEncoding: string;
+  rightEncoding: string;
+  equalLines: number;
+  changedHunks: number;
+}
+
+export async function diffTextFiles(
+  leftPath: string,
+  rightPath: string,
+  options?: Partial<TextDiffOptions>,
+): Promise<TextDiffResult> {
+  if (!isTauriRuntime()) {
+    return diffTextStrings(
+      `fn main() {\n    println!("Hello from Left (${leftPath})");\n    let x = 42;\n}\n`,
+      `fn main() {\n    println!("Hello from Right (${rightPath})");\n    let x = 100;\n}\n`,
+      options,
+    );
+  }
+  return invoke<TextDiffResult>("diff_text_files_cmd", {
+    leftPath,
+    rightPath,
+    options,
+  });
+}
+
+export async function diffTextStrings(
+  leftText: string,
+  rightText: string,
+  options?: Partial<TextDiffOptions>,
+): Promise<TextDiffResult> {
+  if (!isTauriRuntime()) {
+    const leftLines = leftText.split(/\r?\n/);
+    const rightLines = rightText.split(/\r?\n/);
+    const rows: AlignedRow[] = [];
+    const hunks: DiffHunk[] = [];
+    const maxLen = Math.max(leftLines.length, rightLines.length);
+    let equalLines = 0;
+    let changedHunks = 0;
+
+    for (let i = 0; i < maxLen; i++) {
+      const l = leftLines[i];
+      const r = rightLines[i];
+      if (l !== undefined && r !== undefined) {
+        if (l === r) {
+          equalLines++;
+          rows.push({
+            kind: "equal",
+            leftLineNumber: i + 1,
+            rightLineNumber: i + 1,
+            leftText: l,
+            rightText: r,
+            leftInline: [],
+            rightInline: [],
+          });
+        } else {
+          changedHunks++;
+          hunks.push({
+            id: changedHunks,
+            kind: "replace",
+            startRow: rows.length,
+            endRow: rows.length,
+          });
+          rows.push({
+            kind: "replace",
+            leftLineNumber: i + 1,
+            rightLineNumber: i + 1,
+            leftText: l,
+            rightText: r,
+            leftInline: [{ start: 0, end: l.length, changed: true }],
+            rightInline: [{ start: 0, end: r.length, changed: true }],
+          });
+        }
+      } else if (l !== undefined) {
+        changedHunks++;
+        hunks.push({
+          id: changedHunks,
+          kind: "delete",
+          startRow: rows.length,
+          endRow: rows.length,
+        });
+        rows.push({
+          kind: "delete",
+          leftLineNumber: i + 1,
+          rightLineNumber: null,
+          leftText: l,
+          rightText: null,
+          leftInline: [{ start: 0, end: l.length, changed: true }],
+          rightInline: [],
+        });
+      } else if (r !== undefined) {
+        changedHunks++;
+        hunks.push({
+          id: changedHunks,
+          kind: "insert",
+          startRow: rows.length,
+          endRow: rows.length,
+        });
+        rows.push({
+          kind: "insert",
+          leftLineNumber: null,
+          rightLineNumber: i + 1,
+          leftText: null,
+          rightText: r,
+          leftInline: [],
+          rightInline: [{ start: 0, end: r.length, changed: true }],
+        });
+      }
+    }
+
+    return {
+      rows,
+      hunks,
+      leftProfile: { contentKind: "text", lineEnding: "lf" },
+      rightProfile: { contentKind: "text", lineEnding: "lf" },
+      leftEncoding: "utf-8",
+      rightEncoding: "utf-8",
+      equalLines,
+      changedHunks,
+    };
+  }
+  return invoke<TextDiffResult>("diff_text_strings_cmd", {
+    leftText,
+    rightText,
+    options,
+  });
+}
+
+export async function copyTextHunk(
+  leftText: string,
+  rightText: string,
+  hunkId: number,
+  direction: CopyDirection,
+  options?: Partial<TextDiffOptions>,
+): Promise<[string, string]> {
+  if (!isTauriRuntime()) {
+    if (direction === "leftToRight") {
+      return [leftText, leftText];
+    }
+    return [rightText, rightText];
+  }
+  return invoke<[string, string]>("copy_text_hunk_cmd", {
+    leftText,
+    rightText,
+    hunkId,
+    direction,
+    options,
+  });
+}
+
+export async function saveTextFile(
+  path: string,
+  content: string,
+  lineEnding: LineEnding,
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    console.log(`[Browser Preview Mock] Saved text file ${path} with line ending ${lineEnding}`);
+    return;
+  }
+  return invoke<void>("save_text_file_cmd", {
+    path,
+    content,
+    lineEnding,
+  });
+}
+
+export interface ByteRange {
+  start: number;
+  end: number;
+}
+
+export interface BinaryPageRequest {
+  offset: number;
+  length: number;
+}
+
+export interface BinaryPage {
+  offset: number;
+  leftBytes: number[];
+  rightBytes: number[];
+  diffIndices: number[];
+}
+
+export interface BinaryDiffSummary {
+  leftLength: number;
+  rightLength: number;
+  totalDiffBytes: number;
+  diffRanges: ByteRange[];
+  cancelled: boolean;
+}
+
+export async function scanBinaryDiff(
+  leftPath: string,
+  rightPath: string,
+): Promise<BinaryDiffSummary> {
+  if (!isTauriRuntime()) {
+    return {
+      leftLength: 1024,
+      rightLength: 1024,
+      totalDiffBytes: 32,
+      diffRanges: [
+        { start: 64, end: 96 },
+        { start: 200, end: 204 },
+      ],
+      cancelled: false,
+    };
+  }
+  return invoke<BinaryDiffSummary>("scan_binary_diff_cmd", {
+    leftPath,
+    rightPath,
+  });
+}
+
+export async function cancelBinaryScan(): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invoke<void>("cancel_binary_scan");
+}
+
+export async function readBinaryPage(
+  leftPath: string,
+  rightPath: string,
+  offset: number,
+  length: number,
+): Promise<BinaryPage> {
+  if (!isTauriRuntime()) {
+    const leftBytes: number[] = [];
+    const rightBytes: number[] = [];
+    const diffIndices: number[] = [];
+    for (let i = 0; i < length; i++) {
+      const pos = offset + i;
+      const lByte = pos < 1024 ? pos % 256 : 0;
+      let rByte = lByte;
+      if ((pos >= 64 && pos < 96) || (pos >= 200 && pos < 204)) {
+        rByte = (lByte + 1) & 0xff;
+        diffIndices.push(i);
+      }
+      leftBytes.push(lByte);
+      rightBytes.push(rByte);
+    }
+    return {
+      offset,
+      leftBytes,
+      rightBytes,
+      diffIndices,
+    };
+  }
+  return invoke<BinaryPage>("read_binary_page_cmd", {
+    leftPath,
+    rightPath,
+    offset,
+    length,
+  });
+}
+
+export async function copyBinaryRange(
+  srcPath: string,
+  dstPath: string,
+  range: ByteRange,
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    console.log(`[Browser Preview Mock] Copied binary range ${range.start}-${range.end} from ${srcPath} to ${dstPath}`);
+    return;
+  }
+  return invoke<void>("copy_binary_range_cmd", {
+    srcPath,
+    dstPath,
+    range,
+  });
+}
+
+export type MergeResolution =
+  | "unchanged"
+  | "takeLeft"
+  | "takeRight"
+  | "bothIdentical"
+  | "conflict";
+
+export type ConflictChoice =
+  | "takeLeft"
+  | "takeRight"
+  | "takeBothLeftFirst"
+  | "takeBothRightFirst"
+  | "takeBase";
+
+export interface MergeRegion {
+  id: number;
+  resolution: MergeResolution;
+  baseLines: string[];
+  leftLines: string[];
+  rightLines: string[];
+  mergedLines: string[];
+}
+
+export interface MergeResult {
+  regions: MergeRegion[];
+  conflictCount: number;
+  mergedText: string;
+  baseLineEnding: LineEnding;
+}
+
+export async function mergeTextFiles(
+  basePath: string,
+  leftPath: string,
+  rightPath: string,
+): Promise<MergeResult> {
+  if (!isTauriRuntime()) {
+    return mergeTextStrings(
+      `fn main() {\n    let x = 42;\n}\n`,
+      `fn main() {\n    let x = 100;\n}\n`,
+      `fn main() {\n    let x = 200;\n}\n`,
+    );
+  }
+  return invoke<MergeResult>("merge_text_files_cmd", {
+    basePath,
+    leftPath,
+    rightPath,
+  });
+}
+
+export async function mergeTextStrings(
+  baseText: string,
+  leftText: string,
+  rightText: string,
+): Promise<MergeResult> {
+  if (!isTauriRuntime()) {
+    const baseLines = baseText.split(/\r?\n/);
+    const leftLines = leftText.split(/\r?\n/);
+    const rightLines = rightText.split(/\r?\n/);
+
+    if (baseText === leftText && baseText === rightText) {
+      return {
+        regions: [
+          {
+            id: 0,
+            resolution: "unchanged",
+            baseLines,
+            leftLines,
+            rightLines,
+            mergedLines: baseLines,
+          },
+        ],
+        conflictCount: 0,
+        mergedText: baseText,
+        baseLineEnding: "lf",
+      };
+    }
+
+    const maxLen = Math.max(baseLines.length, leftLines.length, rightLines.length);
+    const regions: MergeRegion[] = [];
+    let conflictCount = 0;
+
+    for (let i = 0; i < maxLen; i++) {
+      const b = baseLines[i] ?? "";
+      const l = leftLines[i] ?? "";
+      const r = rightLines[i] ?? "";
+
+      let resolution: MergeResolution = "unchanged";
+      let mergedLines: string[] = [b];
+
+      if (l === r && l !== b) {
+        resolution = "bothIdentical";
+        mergedLines = [l];
+      } else if (l !== b && r === b) {
+        resolution = "takeLeft";
+        mergedLines = [l];
+      } else if (l === b && r !== b) {
+        resolution = "takeRight";
+        mergedLines = [r];
+      } else if (l !== b && r !== b && l === r) {
+        resolution = "bothIdentical";
+        mergedLines = [l];
+      } else if (l !== b && r !== b && l !== r) {
+        resolution = "conflict";
+        conflictCount++;
+        mergedLines = ["<<<<<<< LOCAL", l, "=======", r, ">>>>>>> REMOTE"];
+      } else {
+        resolution = "unchanged";
+        mergedLines = [b];
+      }
+
+      regions.push({
+        id: i,
+        resolution,
+        baseLines: [b],
+        leftLines: [l],
+        rightLines: [r],
+        mergedLines,
+      });
+    }
+
+    const mergedText = regions.map((r) => r.mergedLines.join("\n")).join("\n");
+    return {
+      regions,
+      conflictCount,
+      mergedText,
+      baseLineEnding: "lf",
+    };
+  }
+  return invoke<MergeResult>("merge_text_strings_cmd", {
+    baseText,
+    leftText,
+    rightText,
+  });
+}
+
+export async function resolveMergeConflict(
+  result: MergeResult,
+  regionId: number,
+  choice: ConflictChoice,
+): Promise<MergeResult> {
+  if (!isTauriRuntime()) {
+    const newRegions = result.regions.map((reg) => {
+      if (reg.id !== regionId) return reg;
+      let newMergedLines = reg.mergedLines;
+      let newRes = reg.resolution;
+
+      switch (choice) {
+        case "takeLeft":
+          newMergedLines = reg.leftLines;
+          newRes = "takeLeft";
+          break;
+        case "takeRight":
+          newMergedLines = reg.rightLines;
+          newRes = "takeRight";
+          break;
+        case "takeBothLeftFirst":
+          newMergedLines = [...reg.leftLines, ...reg.rightLines];
+          newRes = "takeLeft";
+          break;
+        case "takeBothRightFirst":
+          newMergedLines = [...reg.rightLines, ...reg.leftLines];
+          newRes = "takeRight";
+          break;
+        case "takeBase":
+          newMergedLines = reg.baseLines;
+          newRes = "unchanged";
+          break;
+      }
+
+      return {
+        ...reg,
+        resolution: newRes,
+        mergedLines: newMergedLines,
+      };
+    });
+
+    const conflictCount = newRegions.filter((r) => r.resolution === "conflict").length;
+    const mergedText = newRegions.map((r) => r.mergedLines.join("\n")).join("\n");
+
+    return {
+      ...result,
+      regions: newRegions,
+      conflictCount,
+      mergedText,
+    };
+  }
+  return invoke<MergeResult>("resolve_merge_conflict_cmd", {
+    result,
+    regionId,
+    choice,
+  });
+}

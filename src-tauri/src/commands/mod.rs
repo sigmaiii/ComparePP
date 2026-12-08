@@ -5,3 +5,7 @@
 //! business logic to the pure Rust workspace crates.
 
 pub mod system;
+pub mod folder;
+pub mod text_diff;
+pub mod binary_diff;
+pub mod merge;

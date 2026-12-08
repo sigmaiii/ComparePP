@@ -11,7 +11,9 @@ name = "comparepp"
 path = "src/main.rs"
 
 [dependencies]
-anyhow.workspace = true
 clap.workspace = true
 comparepp-core.workspace = true
+comparepp-folder.workspace = true
+comparepp-diff.workspace = true
+comparepp-binary.workspace = true
 serde_json.workspace = true
