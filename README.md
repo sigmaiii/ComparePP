@@ -62,14 +62,37 @@ ComparePP/
 
 ## Prerequisites
 
-- **Rust** (`rustup`, `cargo`, Rust 2021 edition)
-  - On Windows, `stable-x86_64-pc-windows-msvc` + Visual Studio 2022 C++ Build Tools is recommended for full Tauri desktop linking (`cargo tauri dev` / `build`).
-  - The 5 pure-Rust core/CLI crates also compile and test under `stable-x86_64-pc-windows-gnu` (MinGW-w64).
-- **Node.js** (v20+ recommended) and **npm**
+### Core Tools (All Platforms)
+- **Rust** (`rustup`, `cargo` — latest stable recommended, **1.77.2+** for Tauri v2, Rust 2021 edition)
+- **Node.js** (**v20+** recommended) and **npm** *(required for the UI & desktop app; not needed if you only build `comparepp-cli`)*
+
+### Platform-Specific Dependencies (Desktop App / `src-tauri`)
+
+> **CLI-only note:** If you only need the `comparepp` CLI (`crates/comparepp-cli`), you only need Rust — no Node.js or GUI/WebView libraries are required.
+
+- **Windows**
+  - **Visual Studio 2022 C++ Build Tools** with the *Desktop development with C++* workload and `stable-x86_64-pc-windows-msvc` toolchain (required for Tauri desktop linking).
+    - The 5 pure-Rust core/CLI crates also compile and test under `stable-x86_64-pc-windows-gnu` (MinGW-w64).
+  - **Microsoft Edge WebView2 Runtime** (pre-installed on Windows 11; install manually on older Windows 10 / Server machines if missing).
+- **macOS**
+  - **Xcode Command Line Tools**: `xcode-select --install`
+- **Linux (Debian / Ubuntu)**
+  - Tauri v2 WebView, GTK3, and `rfd` native file dialog system libraries:
+    ```bash
+    sudo apt update
+    sudo apt install -y \
+      build-essential pkg-config curl file \
+      libwebkit2gtk-4.1-dev libgtk-3-dev \
+      libayatana-appindicator3-dev librsvg2-dev libssl-dev \
+      libxdo-dev
+    ```
+  - On Fedora / Arch, install the equivalent Tauri v2 Linux prerequisites (`webkit2gtk4.1-devel` / `webkit2gtk-4.1`, `gtk3`, `openssl`, `librsvg`, `libappindicator`).
 
 ---
 
 ## Getting Started
+
+> **Windows PowerShell tip:** If PowerShell blocks `npm.ps1` due to execution policy, substitute `npm.cmd` for `npm` (or run commands in Command Prompt / Git Bash).
 
 ### 1. Install Frontend Dependencies
 ```bash
@@ -94,28 +117,51 @@ cargo run -p comparepp-cli -- diff <LEFT_BIN> <RIGHT_BIN> --binary
 cargo run -p comparepp-cli -- merge <BASE> <LOCAL> <REMOTE> <OUTPUT>
 ```
 
-### 3. Run the UI
+### 3. Run the UI (Development)
 ```bash
 # Browser preview mode (uses typed fallback mocks when outside Tauri WebView)
 npm --prefix ui run dev
 
-# Full Tauri desktop app (run from repo root; requires MSVC toolchain on Windows)
-.\ui\node_modules\.bin\tauri.cmd dev
+# Full Tauri desktop app (requires platform desktop prerequisites above)
+npm --prefix ui run tauri dev
 ```
+
+---
+
+## Building & Installing (Release)
+
+### Standalone CLI (`comparepp`)
+```bash
+# Build optimized release binary at target/release/comparepp(.exe)
+cargo build --release -p comparepp-cli
+
+# Or install `comparepp` directly onto your Cargo PATH (~/.cargo/bin)
+cargo install --path crates/comparepp-cli
+```
+
+### Desktop App Bundle (`CompareApp`)
+```bash
+# Builds ui/dist and packages native installers/bundles under target/release/bundle/
+npm --prefix ui run tauri build
+```
+> **macOS bundling note:** `src-tauri/icons/` currently ships `32x32.png`, `128x128.png`, and `icon.ico`. Add `icon.icns` (and `128x128@2x.png`) to `src-tauri/icons/` and `src-tauri/tauri.conf.json` before creating signed macOS `.app`/`.dmg` bundles.
 
 ---
 
 ## Running Tests & Verification
 
 ```bash
-# Rust core & CLI unit/integration tests (66 tests)
+# Rust core & CLI unit/integration tests (works headless on all OSes without WebKitGTK)
+cargo test --workspace --exclude comparepp-desktop
+
+# Full Rust workspace tests including Tauri desktop crate (requires desktop prerequisites)
 cargo test --workspace
 
 # Tauri desktop crate type-check
 cargo check -p comparepp-desktop
 
-# Frontend Vitest suite (14 tests)
-cmd.exe /c "node ui/node_modules/vitest/vitest.mjs run"
+# Frontend Vitest suite
+npm --prefix ui test
 
 # Frontend strict TypeScript check & production bundle
 npm --prefix ui run build
