@@ -34,6 +34,9 @@ pub fn run() {
             commands::merge::merge_text_files_cmd,
             commands::merge::merge_text_strings_cmd,
             commands::merge::resolve_merge_conflict_cmd,
+            commands::config::load_preferences_cmd,
+            commands::config::save_preferences_cmd,
+            commands::config::resync_binary_sample_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ComparePP Tauri application");

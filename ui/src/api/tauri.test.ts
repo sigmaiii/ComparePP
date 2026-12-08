@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareFolders, diffTextFiles, diffTextStrings, getAppInfo, isTauriRuntime, pingEngine, planFolderSync, sniffSample, scanBinaryDiff, readBinaryPage, mergeTextStrings, resolveMergeConflict } from "./tauri";
+import { compareFolders, diffTextFiles, diffTextStrings, getAppInfo, isTauriRuntime, pingEngine, planFolderSync, sniffSample, scanBinaryDiff, readBinaryPage, mergeTextStrings, resolveMergeConflict, loadPreferences, savePreferences, resyncBinarySample } from "./tauri";
 
 describe("tauri IPC client wrapper", () => {
   it("detects non-Tauri jsdom test runtime safely", () => {
@@ -76,5 +76,33 @@ describe("tauri IPC client wrapper", () => {
     const resolved = await resolveMergeConflict(res, conflictRegion!.id, "takeLeft");
     expect(resolved.conflictCount).toBe(0);
     expect(resolved.mergedText).toContain("left_change");
+  });
+
+  it("loads and saves user preferences correctly in browser preview mode", async () => {
+    const prefs = {
+      theme: "light" as const,
+      savedSessions: [
+        {
+          id: "test-bm-1",
+          name: "Test Bookmark",
+          kind: "text" as const,
+          leftPath: "/left.txt",
+          rightPath: "/right.txt",
+        },
+      ],
+      recentSessions: [],
+    };
+    await savePreferences(prefs);
+    const loaded = await loadPreferences();
+    expect(loaded.theme).toBe("light");
+    expect(loaded.savedSessions.length).toBe(1);
+    expect(loaded.savedSessions[0].name).toBe("Test Bookmark");
+  });
+
+  it("computes resync binary sample correctly in browser preview mode", async () => {
+    const left = [0x01, 0x02, 0x03, 0x04];
+    const right = [0x01, 0x02, 0x99, 0x04];
+    const ops = await resyncBinarySample(left, right);
+    expect(ops.length).toBeGreaterThan(0);
   });
 });

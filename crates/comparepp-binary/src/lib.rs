@@ -9,9 +9,11 @@
 
 pub mod patch;
 pub mod reader;
+pub mod resync;
 
 pub use patch::copy_byte_range;
 pub use reader::{read_binary_page, scan_binary_diff_map, BinaryDiffSummary};
+pub use resync::{resync_binary_diff, ResyncDiffOp};
 
 use comparepp_core::{CompareError, Result};
 use serde::{Deserialize, Serialize};

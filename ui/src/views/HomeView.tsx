@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import {
   Binary,
+  Bookmark,
+  Command,
   Cpu,
   FileCode2,
   FolderGit2,
   GitMerge,
+  Plus,
   Send,
+  Trash2,
 } from "lucide-react";
 import {
   type AppInfo,
@@ -65,12 +69,22 @@ const SESSION_CARDS: {
 
 export function HomeView() {
   const openTab = useWorkspaceStore((s) => s.openTab);
+  const savedSessions = useWorkspaceStore((s) => s.savedSessions);
+  const saveBookmark = useWorkspaceStore((s) => s.saveBookmark);
+  const removeBookmark = useWorkspaceStore((s) => s.removeBookmark);
+
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [pingName, setPingName] = useState("ComparePP");
   const [pingResult, setPingResult] = useState<PingResponse | null>(null);
   const [sniffResult, setSniffResult] = useState<SniffResponse | null>(null);
   const [endianness, setEndianness] = useState<Endianness>("little");
   const [inspection, setInspection] = useState<ByteInspection | null>(null);
+
+  // Bookmark form state
+  const [bmName, setBmName] = useState("");
+  const [bmKind, setBmKind] = useState<SessionKind>("text");
+  const [bmLeft, setBmLeft] = useState("");
+  const [bmRight, setBmRight] = useState("");
 
   useEffect(() => {
     void getAppInfo().then(setInfo);
@@ -91,8 +105,21 @@ export function HomeView() {
 
   async function handleInspect(nextEndian: Endianness) {
     setEndianness(nextEndian);
-    // Sample bytes: 0x01 0x02 0x03 0x04
     setInspection(await inspectSampleBytes([0x01, 0x02, 0x03, 0x04], nextEndian));
+  }
+
+  function handleAddBookmark(e: React.FormEvent) {
+    e.preventDefault();
+    if (!bmName.trim()) return;
+    saveBookmark({
+      name: bmName.trim(),
+      kind: bmKind,
+      leftPath: bmLeft.trim(),
+      rightPath: bmRight.trim(),
+    });
+    setBmName("");
+    setBmLeft("");
+    setBmRight("");
   }
 
   return (
@@ -103,7 +130,7 @@ export function HomeView() {
             ComparePP
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Milestone 0 Foundation — Rust Engine Workspace + Tauri v2 + React/Vite
+            Milestone 5 — UI Themes, Saved Bookmarks, Keyboard Shortcuts &amp; Typed IPC
           </p>
         </div>
 
@@ -125,6 +152,40 @@ export function HomeView() {
           </span>
         </div>
       </header>
+
+      {/* Keyboard Shortcuts Bar */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-xs text-slate-300 shadow-sm">
+        <div className="flex items-center gap-2 font-medium text-sky-400">
+          <Command className="h-4 w-4" />
+          <span>Keyboard Shortcuts:</span>
+        </div>
+        <div className="flex flex-wrap gap-2 text-slate-400">
+          <span className="rounded bg-slate-800 px-2 py-1 font-mono text-[11px] text-slate-200">
+            Ctrl+1
+          </span>{" "}
+          Folder
+          <span className="text-slate-600">·</span>
+          <span className="rounded bg-slate-800 px-2 py-1 font-mono text-[11px] text-slate-200">
+            Ctrl+2
+          </span>{" "}
+          Text
+          <span className="text-slate-600">·</span>
+          <span className="rounded bg-slate-800 px-2 py-1 font-mono text-[11px] text-slate-200">
+            Ctrl+3
+          </span>{" "}
+          Hex
+          <span className="text-slate-600">·</span>
+          <span className="rounded bg-slate-800 px-2 py-1 font-mono text-[11px] text-slate-200">
+            Ctrl+4
+          </span>{" "}
+          Merge
+          <span className="text-slate-600">·</span>
+          <span className="rounded bg-slate-800 px-2 py-1 font-mono text-[11px] text-slate-200">
+            Ctrl+W
+          </span>{" "}
+          Close Tab
+        </div>
+      </section>
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -158,6 +219,121 @@ export function HomeView() {
             );
           })}
         </div>
+      </section>
+
+      {/* Saved Bookmarks Section */}
+      <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Bookmark className="h-5 w-5 text-sky-400" />
+            <h2 className="text-sm font-semibold text-slate-100">
+              Saved Bookmarks &amp; Sessions
+            </h2>
+          </div>
+          <span className="text-xs text-slate-400">
+            {savedSessions.length} saved
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-slate-400">
+          Quickly launch or persist frequent comparison paths across app restarts.
+        </p>
+
+        {/* Add Bookmark Form */}
+        <form onSubmit={handleAddBookmark} className="mt-4 grid gap-3 sm:grid-cols-5">
+          <input
+            type="text"
+            placeholder="Bookmark Name"
+            value={bmName}
+            onChange={(e) => setBmName(e.target.value)}
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+            required
+          />
+          <select
+            value={bmKind}
+            onChange={(e) => setBmKind(e.target.value as SessionKind)}
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+          >
+            <option value="folder">Folder Compare</option>
+            <option value="text">Text Compare</option>
+            <option value="binary">Hex / Binary</option>
+            <option value="merge">3-Way Merge</option>
+          </select>
+          <input
+            type="text"
+            placeholder="Left Path"
+            value={bmLeft}
+            onChange={(e) => setBmLeft(e.target.value)}
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+          />
+          <input
+            type="text"
+            placeholder="Right Path"
+            value={bmRight}
+            onChange={(e) => setBmRight(e.target.value)}
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1.5 rounded bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Bookmark
+          </button>
+        </form>
+
+        {/* Bookmarks List */}
+        {savedSessions.length === 0 ? (
+          <div className="mt-4 rounded-lg border border-dashed border-slate-800 p-6 text-center text-xs text-slate-500">
+            No bookmarks saved yet. Add one above to quick-launch sessions!
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-2.5">
+            {savedSessions.map((session) => (
+              <div
+                key={session.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/70 p-3"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-slate-200">
+                      {session.name}
+                    </span>
+                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-sky-400 capitalize">
+                      {session.kind}
+                    </span>
+                  </div>
+                  <p className="font-mono text-[11px] text-slate-400">
+                    L: {session.leftPath || "(none)"} | R:{" "}
+                    {session.rightPath || "(none)"}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openTab(session.kind, session.name, {
+                        leftPath: session.leftPath,
+                        rightPath: session.rightPath,
+                      })
+                    }
+                    className="rounded bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                  >
+                    Launch
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeBookmark(session.id)}
+                    aria-label={`Delete bookmark ${session.name}`}
+                    className="rounded p-1 text-slate-500 hover:bg-red-500/20 hover:text-red-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">

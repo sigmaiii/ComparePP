@@ -13,6 +13,28 @@ export type SessionKind = "folder" | "text" | "binary" | "merge";
 export type ContentKind = "text" | "binary";
 export type LineEnding = "lf" | "crlf" | "cr" | "mixed" | "none";
 export type Endianness = "little" | "big";
+export type ThemeMode = "dark" | "light" | "system";
+
+export interface SavedSession {
+  id: string;
+  name: string;
+  kind: SessionKind;
+  leftPath: string;
+  rightPath: string;
+  basePath?: string;
+}
+
+export interface UserPreferences {
+  theme: ThemeMode;
+  savedSessions: SavedSession[];
+  recentSessions: SavedSession[];
+}
+
+export type ResyncDiffOp =
+  | { kind: "equal"; leftOffset: number; rightOffset: number; length: number }
+  | { kind: "insert"; rightOffset: number; length: number }
+  | { kind: "delete"; leftOffset: number; length: number }
+  | { kind: "replace"; leftOffset: number; rightOffset: number; leftLen: number; rightLen: number };
 
 export interface PingResponse {
   message: string;
@@ -832,5 +854,103 @@ export async function resolveMergeConflict(
     result,
     regionId,
     choice,
+  });
+}
+
+export async function loadPreferences(): Promise<UserPreferences> {
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem("comparepp_preferences");
+      if (raw) {
+        return JSON.parse(raw) as UserPreferences;
+      }
+    } catch {
+      // ignore
+    }
+    return {
+      theme: "dark",
+      savedSessions: [],
+      recentSessions: [],
+    };
+  }
+  return invoke<UserPreferences>("load_preferences_cmd");
+}
+
+export async function savePreferences(prefs: UserPreferences): Promise<void> {
+  if (!isTauriRuntime()) {
+    try {
+      localStorage.setItem("comparepp_preferences", JSON.stringify(prefs));
+    } catch {
+      // ignore
+    }
+    return;
+  }
+  return invoke<void>("save_preferences_cmd", { prefs });
+}
+
+export async function resyncBinarySample(
+  left: number[],
+  right: number[],
+  windowSize = 16,
+  minMatch = 3,
+): Promise<ResyncDiffOp[]> {
+  if (!isTauriRuntime()) {
+    const ops: ResyncDiffOp[] = [];
+    const minLen = Math.min(left.length, right.length);
+    let i = 0;
+    while (i < minLen) {
+      if (left[i] === right[i]) {
+        let start = i;
+        while (i < minLen && left[i] === right[i]) {
+          i++;
+        }
+        ops.push({
+          kind: "equal",
+          leftOffset: start,
+          rightOffset: start,
+          length: i - start,
+        });
+      } else {
+        let start = i;
+        while (i < minLen && left[i] !== right[i]) {
+          i++;
+        }
+        ops.push({
+          kind: "replace",
+          leftOffset: start,
+          rightOffset: start,
+          leftLen: i - start,
+          rightLen: i - start,
+        });
+      }
+    }
+    if (left.length > minLen) {
+      ops.push({
+        kind: "delete",
+        leftOffset: minLen,
+        length: left.length - minLen,
+      });
+    } else if (right.length > minLen) {
+      ops.push({
+        kind: "insert",
+        rightOffset: minLen,
+        length: right.length - minLen,
+      });
+    }
+    if (ops.length === 0) {
+      ops.push({
+        kind: "equal",
+        leftOffset: 0,
+        rightOffset: 0,
+        length: 0,
+      });
+    }
+    return ops;
+  }
+  return invoke<ResyncDiffOp[]>("resync_binary_sample_cmd", {
+    left,
+    right,
+    windowSize,
+    minMatch,
   });
 }

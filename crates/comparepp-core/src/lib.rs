@@ -4,10 +4,12 @@
 //! Keeping this crate free of UI or Tauri dependencies ensures all core logic
 //! can be unit-tested quickly with `cargo test`.
 
+pub mod config;
 pub mod detect;
 pub mod error;
 pub mod types;
 
+pub use config::{load_preferences, save_preferences, SavedSession, ThemeMode, UserPreferences};
 pub use detect::{detect_content_kind, detect_line_ending};
 pub use error::{CompareError, Result};
 pub use types::{AppInfo, ContentKind, LineEnding, SessionKind};
