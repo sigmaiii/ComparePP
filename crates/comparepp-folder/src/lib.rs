@@ -4,6 +4,16 @@
 //! In Milestone 0, this crate establishes the core domain contracts and status aggregation
 //! logic that both the Tauri UI and CLI will depend on.
 
+pub mod compare;
+pub mod scanner;
+pub mod sync;
+
+pub use compare::compare_files;
+pub use scanner::{compare_folders, FolderCompareOptions, FolderCompareResult, ScanProgress};
+pub use sync::{
+    execute_sync, plan_sync, SyncAction, SyncActionKind, SyncExecutionReport, SyncPlan, SyncPreset,
+};
+
 use std::path::Path;
 
 use comparepp_core::{CompareError, Result};
