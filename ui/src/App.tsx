@@ -67,7 +67,7 @@ export function App() {
         isLight ? "bg-sky-50 text-slate-900" : "bg-slate-950 text-slate-100"
       }`}
     >
-      {/* Top tab strip (Beyond Compare-style multi-session workspace) */}
+      {/* Top tab strip (multi-session workspace) */}
       <nav
         className={`flex items-center justify-between border-b px-2 pt-2 ${
           isLight ? "bg-indigo-50/80 border-slate-200" : "bg-slate-900 border-slate-800"

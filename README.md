@@ -1,6 +1,6 @@
 # CompareApp
 
-A fast, cross-platform desktop & CLI file, binary, and folder comparison tool inspired by **Beyond Compare**, built with **Rust**, **Tauri v2**, and **React / TypeScript / Vite**.
+A fast, cross-platform desktop & CLI file, binary, and folder comparison tool built with **Rust**, **Tauri v2**, and **React / TypeScript / Vite**.
 
 ---
 
@@ -197,3 +197,9 @@ Once `comparepp` is built and on your `PATH`, add the following to your `~/.gitc
 - [Milestone 4 — 3-Way Merge & Git CLI](docs/Milestone4/README.md)
 - [Milestone 5 — Polish, Performance, Persistence & Packaging](docs/Milestone5/README.md)
 - [Milestone 6 — Quality of Life & UX Hardening](docs/Milestone6/README.md)
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).

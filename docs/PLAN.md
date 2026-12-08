@@ -1,6 +1,6 @@
 # ComparePP — Architecture & Implementation Plan
 
-> **Goal:** Build a fast, cross-platform desktop file and folder comparison tool inspired by **Beyond Compare**, featuring side-by-side text diffing, recursive folder comparison (including binary checks and sync), a side-by-side hex/binary diff viewer, 3-way merge, and Git CLI integration.
+> **Goal:** Build a fast, cross-platform desktop file and folder comparison tool featuring side-by-side text diffing, recursive folder comparison (including binary checks and sync), a side-by-side hex/binary diff viewer, 3-way merge, and Git CLI integration.
 >
 > **Learning Objective:** This project uses **Rust + Tauri v2 (React/TypeScript)** and is structured intentionally to serve as a hands-on guide to learning Rust—starting with pure, isolated Rust library code before wiring up the desktop UI.
 

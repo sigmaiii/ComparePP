@@ -52,7 +52,7 @@ flowchart LR
 
 ## 3. Algorithm Worth Describing: Directory Status Aggregation Lattice
 
-In Beyond Compare, a collapsed folder row immediately tells you whether anything inside it differs, has orphans, or hit an I/O error. `aggregate_directory_status(children: &[EntryStatus]) -> EntryStatus` computes a parent directory's status from its direct children in a single $O(k)$ pass with early exit.
+In a folder comparison tree, a collapsed folder row immediately tells you whether anything inside it differs, has orphans, or hit an I/O error. `aggregate_directory_status(children: &[EntryStatus]) -> EntryStatus` computes a parent directory's status from its direct children in a single $O(k)$ pass with early exit.
 
 ### Priority / Severity Rules
 1. **`Error` (Highest priority — immediate early return):** If any descendant failed to read (e.g., locked Windows system file), the parent must surface `Error` so silent skips cannot happen.
