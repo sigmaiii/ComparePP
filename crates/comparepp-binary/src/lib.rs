@@ -7,6 +7,12 @@
 //! Milestone 0 includes the core DTOs plus a working, zero-allocation `inspect_bytes`
 //! decoder demonstrating Rust byte slices (`&[u8]`), endianness, and `Option<T>`.
 
+pub mod patch;
+pub mod reader;
+
+pub use patch::copy_byte_range;
+pub use reader::{read_binary_page, scan_binary_diff_map, BinaryDiffSummary};
+
 use comparepp_core::{CompareError, Result};
 use serde::{Deserialize, Serialize};
 
@@ -149,13 +155,22 @@ mod tests {
 
     #[test]
     fn clamp_page_request_bounds_checks_offsets() {
-        let req = BinaryPageRequest { offset: 90, length: 64 };
+        let req = BinaryPageRequest {
+            offset: 90,
+            length: 64,
+        };
         assert_eq!(clamp_page_request(req, 100).unwrap(), 10);
 
-        let oob = BinaryPageRequest { offset: 101, length: 16 };
+        let oob = BinaryPageRequest {
+            offset: 101,
+            length: 16,
+        };
         assert!(matches!(
             clamp_page_request(oob, 100),
-            Err(CompareError::OutOfBounds { offset: 101, length: 100 })
+            Err(CompareError::OutOfBounds {
+                offset: 101,
+                length: 100
+            })
         ));
     }
 }
