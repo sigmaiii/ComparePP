@@ -32,18 +32,10 @@ export function MergeCompareView({
   initialRightPath,
   initialOutputPath,
 }: MergeCompareViewProps) {
-  const [basePath, setBasePath] = useState(
-    initialBasePath || "C:/Projects/ComparePP/base/src/lib.rs",
-  );
-  const [leftPath, setLeftPath] = useState(
-    initialLeftPath || "C:/Projects/ComparePP/left/src/lib.rs",
-  );
-  const [rightPath, setRightPath] = useState(
-    initialRightPath || "C:/Projects/ComparePP/right/src/lib.rs",
-  );
-  const [outputPath, setOutputPath] = useState(
-    initialOutputPath || "C:/Projects/ComparePP/merged/src/lib.rs",
-  );
+  const [basePath, setBasePath] = useState(initialBasePath ?? "");
+  const [leftPath, setLeftPath] = useState(initialLeftPath ?? "");
+  const [rightPath, setRightPath] = useState(initialRightPath ?? "");
+  const [outputPath, setOutputPath] = useState(initialOutputPath ?? "");
 
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<MergeResult | null>(null);
@@ -55,7 +47,9 @@ export function MergeCompareView({
   const conflictRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    void handleMerge();
+    if (initialBasePath && initialLeftPath && initialRightPath) {
+      void handleMerge();
+    }
   }, [initialBasePath, initialLeftPath, initialRightPath]);
 
   async function handleMerge() {

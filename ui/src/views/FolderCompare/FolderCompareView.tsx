@@ -12,6 +12,8 @@ import {
   FileText,
   Trash2,
   ShieldAlert,
+  FileCode2,
+  Binary,
 } from "lucide-react";
 import {
   type CompareRule,
@@ -28,9 +30,17 @@ import {
 } from "@/api/tauri";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 
-export function FolderCompareView() {
-  const [leftRoot, setLeftRoot] = useState("C:/Projects/ComparePP/left");
-  const [rightRoot, setRightRoot] = useState("C:/Projects/ComparePP/right");
+export interface FolderCompareViewProps {
+  initialLeftPath?: string;
+  initialRightPath?: string;
+}
+
+export function FolderCompareView({
+  initialLeftPath,
+  initialRightPath,
+}: FolderCompareViewProps) {
+  const [leftRoot, setLeftRoot] = useState(initialLeftPath ?? "");
+  const [rightRoot, setRightRoot] = useState(initialRightPath ?? "");
   const [compareRule, setCompareRule] = useState<CompareRule>("metadata");
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<FolderCompareResult | null>(null);
@@ -47,9 +57,10 @@ export function FolderCompareView() {
   const [syncReport, setSyncReport] = useState<SyncExecutionReport | null>(null);
 
   useEffect(() => {
-    // Run initial compare on mount for great out-of-the-box preview experience
-    void handleCompare();
-  }, []);
+    if (initialLeftPath && initialRightPath) {
+      void handleCompare();
+    }
+  }, [initialLeftPath, initialRightPath]);
 
   async function handleCompare() {
     setIsLoading(true);
@@ -353,9 +364,10 @@ export function FolderCompareView() {
       {/* Side-by-Side Comparison Table */}
       <div className="flex-1 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40 flex flex-col shadow-inner">
         <div className="grid grid-cols-12 border-b border-slate-800 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-400">
-          <div className="col-span-5">Relative Path</div>
+          <div className="col-span-4">Relative Path</div>
           <div className="col-span-3 text-center">Comparison Status</div>
-          <div className="col-span-2 text-right">Left Size</div>
+          <div className="col-span-2 text-center">Actions</div>
+          <div className="col-span-1 text-right">Left Size</div>
           <div className="col-span-2 text-right">Right Size</div>
         </div>
 
@@ -399,34 +411,56 @@ export function FolderCompareView() {
                       : "Directory"
                   }
                 >
-                  <div className="col-span-5 flex items-center gap-2 truncate pr-2">
+                  <div className="col-span-4 flex items-center gap-2 truncate pr-2">
                     <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                     <span className="truncate">{entry.relativePath}</span>
                   </div>
-                  <div className="col-span-3 flex items-center justify-center gap-2">
+                  <div className="col-span-3 flex items-center justify-center">
                     <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-sans font-medium uppercase tracking-wide ${statusColor}`}>
                       {entry.status}
                     </span>
-                    {!(entry.left?.isDir || entry.right?.isDir) && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const leftPath = `${leftRoot.replace(/[/\\]+$/, "")}/${entry.relativePath}`;
-                          const rightPath = `${rightRoot.replace(/[/\\]+$/, "")}/${entry.relativePath}`;
-                          useWorkspaceStore.getState().openTab("binary", entry.relativePath, {
-                            leftPath,
-                            rightPath,
-                          });
-                        }}
-                        className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] font-sans font-medium text-sky-300 hover:bg-sky-500/30 transition"
-                        title="Open Binary Hex Compare"
-                      >
-                        Hex
-                      </button>
+                  </div>
+                  <div className="col-span-2 flex items-center justify-center gap-1.5">
+                    {!(entry.left?.isDir || entry.right?.isDir) ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const leftPath = `${leftRoot.replace(/[/\\]+$/, "")}/${entry.relativePath}`;
+                            const rightPath = `${rightRoot.replace(/[/\\]+$/, "")}/${entry.relativePath}`;
+                            useWorkspaceStore.getState().openTab("text", entry.relativePath, {
+                              leftPath,
+                              rightPath,
+                            });
+                          }}
+                          className="rounded bg-sky-500/20 p-1 text-sky-300 hover:bg-sky-500/30 transition"
+                          title="Open in Text Compare"
+                        >
+                          <FileCode2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const leftPath = `${leftRoot.replace(/[/\\]+$/, "")}/${entry.relativePath}`;
+                            const rightPath = `${rightRoot.replace(/[/\\]+$/, "")}/${entry.relativePath}`;
+                            useWorkspaceStore.getState().openTab("binary", entry.relativePath, {
+                              leftPath,
+                              rightPath,
+                            });
+                          }}
+                          className="rounded bg-sky-500/20 p-1 text-sky-300 hover:bg-sky-500/30 transition"
+                          title="Open in Hex Compare"
+                        >
+                          <Binary className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-slate-600">—</span>
                     )}
                   </div>
-                  <div className="col-span-2 text-right text-slate-400">
+                  <div className="col-span-1 text-right text-slate-400">
                     {entry.left ? `${entry.left.size} B` : "—"}
                   </div>
                   <div className="col-span-2 text-right text-slate-400">

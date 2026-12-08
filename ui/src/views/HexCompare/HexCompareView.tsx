@@ -33,12 +33,8 @@ export function HexCompareView({
   initialLeftPath,
   initialRightPath,
 }: HexCompareViewProps) {
-  const [leftPath, setLeftPath] = useState(
-    initialLeftPath || "C:/Projects/ComparePP/left/binary.bin",
-  );
-  const [rightPath, setRightPath] = useState(
-    initialRightPath || "C:/Projects/ComparePP/right/binary.bin",
-  );
+  const [leftPath, setLeftPath] = useState(initialLeftPath ?? "");
+  const [rightPath, setRightPath] = useState(initialRightPath ?? "");
 
   const [isLoading, setIsLoading] = useState(false);
   const [summary, setSummary] = useState<BinaryDiffSummary | null>(null);
@@ -57,7 +53,9 @@ export function HexCompareView({
   const pageSize = 256; // 16 rows × 16 bytes
 
   useEffect(() => {
-    void handleCompare();
+    if (initialLeftPath && initialRightPath) {
+      void handleCompare();
+    }
   }, [initialLeftPath, initialRightPath]);
 
   async function handleCompare() {

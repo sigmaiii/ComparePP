@@ -9,6 +9,8 @@ import {
   Edit3,
   Save,
   RefreshCw,
+  Undo2,
+  Redo2,
 } from "lucide-react";
 import {
   type TextDiffResult,
@@ -29,12 +31,11 @@ export function TextCompareView({
   initialLeftPath,
   initialRightPath,
 }: TextCompareViewProps) {
-  const [leftPath, setLeftPath] = useState(
-    initialLeftPath || "C:/Projects/ComparePP/left/src/lib.rs",
-  );
-  const [rightPath, setRightPath] = useState(
-    initialRightPath || "C:/Projects/ComparePP/right/src/lib.rs",
-  );
+  const [leftPath, setLeftPath] = useState(initialLeftPath ?? "");
+  const [rightPath, setRightPath] = useState(initialRightPath ?? "");
+
+  const [loadedLeftPath, setLoadedLeftPath] = useState("");
+  const [loadedRightPath, setLoadedRightPath] = useState("");
 
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
   const [ignoreLineEndings, setIgnoreLineEndings] = useState(false);
@@ -50,11 +51,51 @@ export function TextCompareView({
   const [isLeftDirty, setIsLeftDirty] = useState(false);
   const [isRightDirty, setIsRightDirty] = useState(false);
 
+  interface TextHistoryEntry {
+    leftContent: string;
+    rightContent: string;
+  }
+  const [past, setPast] = useState<TextHistoryEntry[]>([]);
+  const [future, setFuture] = useState<TextHistoryEntry[]>([]);
+
+  function pushHistory(l: string, r: string) {
+    setPast((prev) => [...prev.slice(-49), { leftContent: l, rightContent: r }]);
+    setFuture([]);
+  }
+
+  function handleUndo() {
+    if (past.length === 0) return;
+    const previous = past[past.length - 1];
+    const newPast = past.slice(0, past.length - 1);
+    setFuture((prev) => [{ leftContent: leftTextContent, rightContent: rightTextContent }, ...prev]);
+    setPast(newPast);
+    setLeftTextContent(previous.leftContent);
+    setRightTextContent(previous.rightContent);
+    setIsLeftDirty(true);
+    setIsRightDirty(true);
+    void handleRediffStrings(previous.leftContent, previous.rightContent);
+  }
+
+  function handleRedo() {
+    if (future.length === 0) return;
+    const next = future[0];
+    const newFuture = future.slice(1);
+    setPast((prev) => [...prev, { leftContent: leftTextContent, rightContent: rightTextContent }]);
+    setFuture(newFuture);
+    setLeftTextContent(next.leftContent);
+    setRightTextContent(next.rightContent);
+    setIsLeftDirty(true);
+    setIsRightDirty(true);
+    void handleRediffStrings(next.leftContent, next.rightContent);
+  }
+
   const [activeHunkIndex, setActiveHunkIndex] = useState(0);
   const hunkRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    void handleCompare();
+    if (initialLeftPath && initialRightPath) {
+      void handleCompare();
+    }
   }, [initialLeftPath, initialRightPath]);
 
   useEffect(() => {
@@ -63,12 +104,22 @@ export function TextCompareView({
         if (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y") {
           const tag = (e.target as HTMLElement | null)?.tagName;
           if (tag === "INPUT" || tag === "TEXTAREA") return;
+          e.preventDefault();
+          if (e.key.toLowerCase() === "z") {
+            if (e.shiftKey) {
+              handleRedo();
+            } else {
+              handleUndo();
+            }
+          } else if (e.key.toLowerCase() === "y") {
+            handleRedo();
+          }
         }
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [past, future, leftTextContent, rightTextContent, ignoreWhitespace, ignoreLineEndings, ignoreCase]);
 
   async function handleCompare() {
     setIsLoading(true);
@@ -80,6 +131,8 @@ export function TextCompareView({
         ignoreCase,
       });
       setResult(res);
+      setLoadedLeftPath(leftPath);
+      setLoadedRightPath(rightPath);
       setActiveHunkIndex(0);
 
       const lText = res.rows
@@ -120,6 +173,7 @@ export function TextCompareView({
 
   async function handleCopyHunk(hunkId: number, direction: "leftToRight" | "rightToLeft") {
     try {
+      pushHistory(leftTextContent, rightTextContent);
       const [newL, newR] = await copyTextHunk(
         leftTextContent,
         rightTextContent,
@@ -355,8 +409,29 @@ export function TextCompareView({
               </button>
             </div>
 
-            {/* Edit Mode Toggle & Save Buttons */}
+            {/* Edit Mode Toggle, Undo/Redo & Save Buttons */}
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={past.length === 0}
+                onClick={handleUndo}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 font-medium text-slate-300 hover:bg-slate-700 disabled:opacity-40 transition"
+                title="Undo (Ctrl+Z)"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                Undo
+              </button>
+              <button
+                type="button"
+                disabled={future.length === 0}
+                onClick={handleRedo}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 font-medium text-slate-300 hover:bg-slate-700 disabled:opacity-40 transition"
+                title="Redo (Ctrl+Y)"
+              >
+                <Redo2 className="h-3.5 w-3.5" />
+                Redo
+              </button>
+
               <button
                 type="button"
                 onClick={() => setEditMode(!editMode)}
@@ -398,10 +473,10 @@ export function TextCompareView({
       <div className="flex-1 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40 flex flex-col shadow-inner">
         <div className="grid grid-cols-[3.5rem_1fr_3.5rem_3.5rem_1fr] border-b border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-400">
           <div className="text-right pr-2">Line</div>
-          <div className="pl-2 truncate">Left: {leftPath}</div>
+          <div className="pl-2 truncate">Left: {loadedLeftPath || "(no file loaded)"}</div>
           <div className="text-center">Hunk</div>
           <div className="text-right pr-2">Line</div>
-          <div className="pl-2 truncate">Right: {rightPath}</div>
+          <div className="pl-2 truncate">Right: {loadedRightPath || "(no file loaded)"}</div>
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-slate-800/40 font-mono text-xs">
