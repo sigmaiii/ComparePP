@@ -333,11 +333,12 @@ export function TextCompareView({
 
       {/* Synchronized Side-by-Side Diff Table */}
       <div className="flex-1 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40 flex flex-col shadow-inner">
-        <div className="grid grid-cols-12 border-b border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-400">
-          <div className="col-span-1 text-right pr-2">Line</div>
-          <div className="col-span-5 pl-2">Left: {leftPath}</div>
-          <div className="col-span-1 text-center">Hunk</div>
-          <div className="col-span-5 pl-2">Right: {rightPath}</div>
+        <div className="grid grid-cols-[3.5rem_1fr_3.5rem_3.5rem_1fr] border-b border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-400">
+          <div className="text-right pr-2">Line</div>
+          <div className="pl-2 truncate">Left: {leftPath}</div>
+          <div className="text-center">Hunk</div>
+          <div className="text-right pr-2">Line</div>
+          <div className="pl-2 truncate">Right: {rightPath}</div>
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-slate-800/40 font-mono text-xs">
@@ -367,13 +368,13 @@ export function TextCompareView({
                   ref={(el) => {
                     hunkRefs.current[rowIndex] = el;
                   }}
-                  className={`grid grid-cols-12 items-center py-1 px-3 transition text-slate-300 ${rowBg}`}
+                  className={`grid grid-cols-[3.5rem_1fr_3.5rem_3.5rem_1fr] items-center py-1 px-3 transition text-slate-300 ${rowBg}`}
                 >
                   {/* Left Line Number & Text */}
-                  <div className="col-span-1 text-right pr-2 text-slate-500 select-none">
+                  <div className="text-right pr-2 text-slate-500 select-none">
                     {row.leftLineNumber ?? ""}
                   </div>
-                  <div className="col-span-5 pl-2 truncate whitespace-pre">
+                  <div className="pl-2 truncate whitespace-pre">
                     {row.leftText !== null ? (
                       row.leftInline.length > 0 ? (
                         row.leftInline.map((span, sIdx) => {
@@ -400,7 +401,7 @@ export function TextCompareView({
                   </div>
 
                   {/* Center Hunk Copy Arrows Column */}
-                  <div className="col-span-1 flex items-center justify-center gap-1">
+                  <div className="flex items-center justify-center gap-1">
                     {isHunkStart && matchedHunk && (
                       <div className="flex items-center gap-0.5">
                         <button
@@ -424,10 +425,10 @@ export function TextCompareView({
                   </div>
 
                   {/* Right Line Number & Text */}
-                  <div className="col-span-1 text-right pr-2 text-slate-500 select-none">
+                  <div className="text-right pr-2 text-slate-500 select-none">
                     {row.rightLineNumber ?? ""}
                   </div>
-                  <div className="col-span-5 pl-2 truncate whitespace-pre">
+                  <div className="pl-2 truncate whitespace-pre">
                     {row.rightText !== null ? (
                       row.rightInline.length > 0 ? (
                         row.rightInline.map((span, sIdx) => {
