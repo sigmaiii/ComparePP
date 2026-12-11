@@ -9,7 +9,7 @@ pub use encoding::{
     decode_bytes, normalize_line_endings, read_text_file, save_text_file, DecodedDocument,
 };
 pub use diff2way::{
-    copy_hunk, diff_files, diff_text, CopyDirection, DiffHunk, InlineSpan, TextDiffResult,
+    copy_hunk, diff_files, diff_text, normalize_anchors, CopyDirection, DiffHunk, InlineSpan, TextDiffResult,
 };
 pub use merge3way::{
     apply_conflict_choice, merge_files, merge_three_way, ConflictChoice, MergeRegion, MergeResult,
@@ -17,6 +17,14 @@ pub use merge3way::{
 
 use comparepp_core::{detect_content_kind, detect_line_ending, ContentKind, LineEnding};
 use serde::{Deserialize, Serialize};
+
+/// A user-pinned alignment anchor pairing a Left line with a Right line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlignmentAnchor {
+    pub left_line: usize,
+    pub right_line: usize,
+}
 
 /// Quick metadata profile computed before opening a file in Text Compare.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +59,10 @@ pub struct TextDiffOptions {
     pub ignore_whitespace: bool,
     pub ignore_line_endings: bool,
     pub ignore_case: bool,
+    #[serde(default)]
+    pub anchors: Vec<AlignmentAnchor>,
+    #[serde(default)]
+    pub preserve_trailing_empty_line: bool,
 }
 
 /// A single aligned visual row rendered across the synchronized Left and Right panes.
@@ -69,6 +81,8 @@ pub struct AlignedRow {
     pub left_inline: Vec<InlineSpan>,
     #[serde(default)]
     pub right_inline: Vec<InlineSpan>,
+    #[serde(default)]
+    pub is_anchor: bool,
 }
 
 /// Result of resolving a single region during a 3-way merge (`Base`, `Left`, `Right`).
@@ -169,6 +183,7 @@ mod tests {
             ignore_whitespace: true,
             ignore_case: true,
             ignore_line_endings: true,
+            ..Default::default()
         };
         let res = diff_text(left, right, &opts);
         assert_eq!(res.equal_lines, 1);
@@ -211,5 +226,135 @@ mod tests {
         save_text_file(&file_path, "line1\r\nline2\r\n", LineEnding::Lf).unwrap();
         let doc2 = read_text_file(&file_path).unwrap();
         assert_eq!(doc2.profile.line_ending, LineEnding::Lf);
+    }
+
+    #[test]
+    fn test_anchored_diff_forces_alignment_and_restarts_matching() {
+        let left = "one\ntwo\nthree\n";
+        let right = "zero\none\ntwo\nthree\n";
+        let opts = TextDiffOptions {
+            anchors: vec![AlignmentAnchor { left_line: 1, right_line: 2 }],
+            ..Default::default()
+        };
+        let res = diff_text(left, right, &opts);
+
+        let anchor_row = res.rows.iter().find(|r| r.is_anchor).expect("anchor row");
+        assert_eq!(anchor_row.left_line_number, Some(1));
+        assert_eq!(anchor_row.right_line_number, Some(2));
+        assert_eq!(anchor_row.kind, DiffHunkKind::Equal);
+        assert_eq!(anchor_row.left_text.as_deref(), Some("one"));
+
+        assert_eq!(res.rows[0].kind, DiffHunkKind::Insert);
+        assert_eq!(res.rows[0].right_text.as_deref(), Some("zero"));
+
+        let last = res.rows.last().unwrap();
+        assert_eq!(last.kind, DiffHunkKind::Equal);
+        assert_eq!(last.left_text.as_deref(), Some("three"));
+        assert!(!last.is_anchor);
+    }
+
+    #[test]
+    fn test_anchored_diff_multiple_segments() {
+        let left = "A\nB\nC\nD\nE\n";
+        let right = "Q\nA\nR\nC\nS\nE\n";
+        let opts = TextDiffOptions {
+            anchors: vec![
+                AlignmentAnchor { left_line: 1, right_line: 2 },
+                AlignmentAnchor { left_line: 3, right_line: 4 },
+            ],
+            ..Default::default()
+        };
+        let res = diff_text(left, right, &opts);
+
+        let anchors: Vec<_> = res.rows.iter().filter(|r| r.is_anchor).collect();
+        assert_eq!(anchors.len(), 2);
+        assert_eq!(anchors[0].left_line_number, Some(1));
+        assert_eq!(anchors[0].right_line_number, Some(2));
+        assert_eq!(anchors[1].left_line_number, Some(3));
+        assert_eq!(anchors[1].right_line_number, Some(4));
+
+        let mid_idx = res
+            .rows
+            .iter()
+            .position(|r| r.is_anchor && r.left_line_number == Some(3))
+            .expect("second anchor");
+        let middle = &res.rows[mid_idx - 1];
+        assert_eq!(middle.kind, DiffHunkKind::Replace);
+        assert_eq!(middle.left_text.as_deref(), Some("B"));
+        assert_eq!(middle.right_text.as_deref(), Some("R"));
+
+        let last = res.rows.last().unwrap();
+        assert_eq!(last.kind, DiffHunkKind::Equal);
+        assert_eq!(last.left_text.as_deref(), Some("E"));
+    }
+
+    #[test]
+    fn test_normalize_anchors_filters_invalid_and_crossing() {
+        let anchors = vec![
+            AlignmentAnchor { left_line: 0, right_line: 1 },
+            AlignmentAnchor { left_line: 1, right_line: 0 },
+            AlignmentAnchor { left_line: 1, right_line: 1 },
+            AlignmentAnchor { left_line: 2, right_line: 2 },
+            AlignmentAnchor { left_line: 3, right_line: 1 },
+            AlignmentAnchor { left_line: 30, right_line: 1 },
+            AlignmentAnchor { left_line: 5, right_line: 5 },
+        ];
+
+        let normalized = normalize_anchors(&anchors, 3, 3);
+        assert_eq!(
+            normalized,
+            vec![
+                AlignmentAnchor { left_line: 1, right_line: 1 },
+                AlignmentAnchor { left_line: 2, right_line: 2 },
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preserve_trailing_empty_line_for_live_editor() {
+        let text = "a\n";
+
+        let default_res = diff_text(text, text, &TextDiffOptions::default());
+        assert_eq!(default_res.equal_lines, 1);
+
+        let opts = TextDiffOptions {
+            preserve_trailing_empty_line: true,
+            ..Default::default()
+        };
+        let preserved = diff_text(text, text, &opts);
+        assert_eq!(preserved.equal_lines, 2);
+        assert_eq!(preserved.rows.len(), 2);
+        assert_eq!(preserved.rows.last().unwrap().left_text.as_deref(), Some(""));
+
+        let added_newline = diff_text("a", "a\n", &opts);
+        assert_eq!(added_newline.rows.len(), 2);
+        assert_eq!(added_newline.rows[0].kind, DiffHunkKind::Equal);
+        assert_eq!(added_newline.rows[1].kind, DiffHunkKind::Insert);
+    }
+
+    #[test]
+    fn test_copy_hunk_with_anchors() {
+        let left = "A\nB\nC\n";
+        let right = "Q\nA\nR\nC\n";
+        let opts = TextDiffOptions {
+            anchors: vec![
+                AlignmentAnchor { left_line: 1, right_line: 2 },
+                AlignmentAnchor { left_line: 3, right_line: 4 },
+            ],
+            preserve_trailing_empty_line: true,
+            ..Default::default()
+        };
+
+        let res = diff_text(left, right, &opts);
+        let replace_hunk = res
+            .hunks
+            .iter()
+            .find(|h| h.kind == DiffHunkKind::Replace)
+            .expect("expected a replace hunk");
+
+        let (new_left, new_right) =
+            copy_hunk(left, right, replace_hunk.id, CopyDirection::LeftToRight, &opts);
+        assert_eq!(new_left, left);
+        assert_eq!(new_right, "Q\nA\nB\nC\n");
     }
 }

@@ -21,3 +21,191 @@ pre,
 .font-mono {
   font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 }
+
+/* CodeMirror 6 Diff Pane Styling */
+.cm-diff-host .cm-editor {
+  height: 100%;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.cm-diff-host .cm-scroller {
+  overflow: auto;
+  font-family: inherit;
+  line-height: 20px !important;
+}
+
+.cm-diff-host .cm-content {
+  padding: 4px 0 40px 0;
+}
+
+.cm-diff-host .cm-line {
+  height: 20px;
+  line-height: 20px !important;
+  min-height: 20px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.cm-diff-host .cm-gutterElement {
+  line-height: 20px !important;
+  box-sizing: border-box;
+}
+
+.cm-diff-host .cm-lineNumbers .cm-gutterElement {
+  padding: 0 6px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.cm-diff-line-replace {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.cm-diff-line-insert {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+.cm-diff-line-delete {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+.cm-diff-line-anchor {
+  box-shadow: inset 3px 0 0 0 rgba(56, 189, 248, 0.9);
+}
+
+.cm-diff-line-pending-anchor {
+  box-shadow: inset 3px 0 0 0 rgba(251, 191, 36, 0.95);
+  background-color: rgba(251, 191, 36, 0.16);
+}
+
+.cm-diff-inline-changed {
+  background-color: rgba(245, 158, 11, 0.34);
+  border-radius: 2px;
+  text-decoration: underline;
+  text-decoration-color: rgba(251, 191, 36, 0.85);
+}
+
+.cm-diff-light .cm-diff-line-replace {
+  background-color: rgba(251, 191, 36, 0.22);
+}
+
+.cm-diff-light .cm-diff-line-insert {
+  background-color: rgba(16, 185, 129, 0.18);
+}
+
+.cm-diff-light .cm-diff-line-delete {
+  background-color: rgba(244, 63, 94, 0.16);
+}
+
+.cm-diff-light .cm-diff-inline-changed {
+  background-color: rgba(245, 158, 11, 0.38);
+  color: #78350f;
+}
+
+.cm-diff-spacer {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  user-select: none;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(148, 163, 184, 0.08),
+    rgba(148, 163, 184, 0.08) 4px,
+    transparent 4px,
+    transparent 10px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(148, 163, 184, 0.16),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.16);
+}
+
+.cm-diff-light .cm-diff-spacer {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(100, 116, 139, 0.12),
+    rgba(100, 116, 139, 0.12) 4px,
+    transparent 4px,
+    transparent 10px
+  );
+}
+
+.cm-diff-align-gutter,
+.cm-diff-hunk-gutter {
+  width: 24px;
+}
+
+.cm-diff-align-gutter .cm-gutterElement,
+.cm-diff-hunk-gutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.cm-diff-align-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  opacity: 0.45;
+  transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.cm-diff-align-btn:hover {
+  opacity: 1;
+  background-color: rgba(56, 189, 248, 0.2);
+  color: #38bdf8;
+}
+
+.cm-diff-align-btn.is-pinned {
+  opacity: 1;
+  background-color: rgba(14, 165, 233, 0.24);
+  color: #38bdf8;
+}
+
+.cm-diff-align-btn.is-pending {
+  opacity: 1;
+  background-color: rgba(245, 158, 11, 0.3);
+  color: #fbbf24;
+}
+
+.cm-diff-hunk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  border: none;
+  background-color: rgba(30, 41, 59, 0.85);
+  color: #38bdf8;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.cm-diff-hunk-btn:hover {
+  background-color: rgba(14, 165, 233, 0.3);
+  color: #bae6fd;
+}
+
+.cm-diff-light .cm-diff-hunk-btn {
+  background-color: rgba(226, 232, 240, 0.9);
+  color: #0369a1;
+}

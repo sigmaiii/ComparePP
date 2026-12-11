@@ -198,6 +198,7 @@ fn main() -> ExitCode {
                     ignore_whitespace,
                     ignore_line_endings: ignore_eol,
                     ignore_case,
+                    ..Default::default()
                 };
 
                 match comparepp_diff::diff_files(&left, &right, &options) {

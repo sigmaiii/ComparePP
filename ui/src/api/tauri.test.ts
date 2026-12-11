@@ -112,4 +112,18 @@ describe("tauri IPC client wrapper", () => {
     const ops = await resyncBinarySample(left, right);
     expect(ops.length).toBeGreaterThan(0);
   });
+
+  it("supports manual alignment anchors in browser preview diffTextStrings", async () => {
+    const res = await diffTextStrings("one\ntwo\nthree", "zero\none\ntwo\nthree", {
+      anchors: [{ leftLine: 1, rightLine: 2 }],
+      preserveTrailingEmptyLine: true,
+    });
+    const anchorRow = res.rows.find((r) => r.isAnchor);
+    expect(anchorRow).toBeDefined();
+    expect(anchorRow?.leftLineNumber).toBe(1);
+    expect(anchorRow?.rightLineNumber).toBe(2);
+    expect(anchorRow?.kind).toBe("equal");
+    expect(res.rows[0].kind).toBe("insert");
+    expect(res.rows[0].rightText).toBe("zero");
+  });
 });

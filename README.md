@@ -4,7 +4,7 @@ A fast, cross-platform desktop & CLI file, binary, and folder comparison tool bu
 
 ---
 
-## Features (Milestones 0–6 Complete)
+## Features (Milestones 0–7 Complete)
 
 - **Folder Compare & Safe Sync (`comparepp-folder`)**
   - Parallel recursive directory scanning (`walkdir` + `rayon`) with include/exclude glob filters (`globset`) and `AtomicBool` cancellation.
@@ -14,7 +14,7 @@ A fast, cross-platform desktop & CLI file, binary, and folder comparison tool bu
 - **Side-by-Side Text Compare, Editing & Undo/Redo (`comparepp-diff`)**
   - BOM & encoding detection (`encoding_rs`: UTF-8, UTF-16 LE/BE, Windows-1252 fallback) and line-ending preservation (`LF`/`CRLF`/`CR`).
   - 2-way Myers diff (`similar`) with aligned phantom spacer rows, UTF-8-safe intra-line character highlights, ignore whitespace/EOL/case options, hunk navigation, hunk copy (`→` / `←`), and inline editing.
-  - Live editable Left/Right panes in Edit Mode with a 50-entry Undo/Redo history stack (`Ctrl+Z` / `Ctrl+Y`).
+  - Always-editable dual **CodeMirror 6** panes (`QoL-003`) with on-the-fly debounced comparison, fileless **Scratchpad** paste compare, native **Save As…** (`rfd`), **Manual Alignment Pins** (restarting matching around pinned lines with automatic anchor-drift tracking), and a 50-entry Undo/Redo history stack (`Ctrl+Z` / `Ctrl+Y`).
   - Double-clicking a file in **Folder Compare** opens it directly in a **Text Compare** tab.
 - **Side-by-Side Hex / Binary Compare & Resync (`comparepp-binary`)**
   - Windowed/paged reads (`Seek` + buffered I/O) and 64 KB streaming diff-map scanning with chunk-boundary range merging and cancellation.
@@ -46,8 +46,9 @@ ComparePP/
 │   ├── comparepp-binary/         # Paged binary reader, diff-map scanner, inspector, resync, patcher
 │   └── comparepp-cli/            # `comparepp` CLI binary (terminal & Git integration)
 ├── src-tauri/                    # Tauri v2 desktop shell, AppState, IPC commands (including config, resync, rfd)
-├── ui/                           # React 19 + TypeScript + Vite + Tailwind v4 + Zustand UI (tab state, themes & bookmarks)
+├── ui/                           # React 19 + TypeScript + Vite + Tailwind v4 + CodeMirror 6 + Zustand UI
 └── docs/
+    ├── RUNBOOK.md                # Developer & operator runbook (install, run, test, build, troubleshoot)
     ├── PLAN.md                   # Architecture & phased implementation roadmap
     ├── Milestone0/               # Foundation & scaffolding docs
     ├── Milestone1/               # Folder Compare & Sync docs
@@ -55,7 +56,8 @@ ComparePP/
     ├── Milestone3/               # Hex / Binary Compare docs
     ├── Milestone4/               # 3-Way Merge & Git CLI docs
     ├── Milestone5/               # Polish, Performance, Persistence & Packaging docs
-    └── Milestone6/               # Quality of Life & UX Hardening docs
+    ├── Milestone6/               # Quality of Life & UX Hardening docs
+    └── Milestone7/               # Live Editable Text Panes, Scratchpad Compare & Manual Alignment docs
 ```
 
 ---
@@ -122,8 +124,11 @@ cargo run -p comparepp-cli -- merge <BASE> <LOCAL> <REMOTE> <OUTPUT>
 # Browser preview mode (uses typed fallback mocks when outside Tauri WebView)
 npm --prefix ui run dev
 
-# Full Tauri desktop app (requires platform desktop prerequisites above)
-npm --prefix ui run tauri dev
+# Full Tauri desktop app (must be run from the repo root, where `src-tauri/` lives)
+# Windows:
+.\ui\node_modules\.bin\tauri.cmd dev
+# macOS / Linux:
+./ui/node_modules/.bin/tauri dev
 ```
 
 ---
@@ -141,8 +146,11 @@ cargo install --path crates/comparepp-cli
 
 ### Desktop App Bundle (`CompareApp`)
 ```bash
-# Builds ui/dist and packages native installers/bundles under target/release/bundle/
-npm --prefix ui run tauri build
+# Builds ui/dist and packages native installers/bundles under target/release/bundle/ (run from repo root)
+# Windows:
+.\ui\node_modules\.bin\tauri.cmd build
+# macOS / Linux:
+./ui/node_modules/.bin/tauri build
 ```
 > **macOS bundling note:** `src-tauri/icons/` currently ships `32x32.png`, `128x128.png`, and `icon.ico`. Add `icon.icns` (and `128x128@2x.png`) to `src-tauri/icons/` and `src-tauri/tauri.conf.json` before creating signed macOS `.app`/`.dmg` bundles.
 
@@ -189,6 +197,7 @@ Once `comparepp` is built and on your `PATH`, add the following to your `~/.gitc
 
 ## Documentation
 
+- [Developer & Operator Runbook](docs/RUNBOOK.md)
 - [Architecture & Implementation Plan](docs/PLAN.md)
 - [Milestone 0 — Foundation](docs/Milestone0/README.md)
 - [Milestone 1 — Folder Compare & Sync](docs/Milestone1/README.md)
@@ -197,6 +206,7 @@ Once `comparepp` is built and on your `PATH`, add the following to your `~/.gitc
 - [Milestone 4 — 3-Way Merge & Git CLI](docs/Milestone4/README.md)
 - [Milestone 5 — Polish, Performance, Persistence & Packaging](docs/Milestone5/README.md)
 - [Milestone 6 — Quality of Life & UX Hardening](docs/Milestone6/README.md)
+- [Milestone 7 — Live Editable Text Panes, Scratchpad Compare & Manual Alignment](docs/Milestone7/README.md)
 
 ---
 

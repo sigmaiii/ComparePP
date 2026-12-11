@@ -92,3 +92,27 @@ pub async fn pick_path_cmd(
 
     Ok(res)
 }
+
+/// Opens a native Save-As dialog via `rfd`, returning the chosen destination path.
+#[tauri::command]
+pub async fn pick_save_path_cmd(
+    title: Option<String>,
+    default_name: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, String> {
+    state.record_ipc_call();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = rfd::FileDialog::new();
+        if let Some(t) = title {
+            dialog = dialog.set_title(&t);
+        }
+        if let Some(name) = default_name {
+            dialog = dialog.set_file_name(&name);
+        }
+        dialog.save_file().map(|p| p.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    Ok(res)
+}

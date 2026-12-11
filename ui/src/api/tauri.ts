@@ -357,10 +357,17 @@ export interface DocumentProfile {
 
 export type DiffHunkKind = "equal" | "insert" | "delete" | "replace";
 
+export interface AlignmentAnchor {
+  leftLine: number;
+  rightLine: number;
+}
+
 export interface TextDiffOptions {
   ignoreWhitespace: boolean;
   ignoreLineEndings: boolean;
   ignoreCase: boolean;
+  anchors?: AlignmentAnchor[];
+  preserveTrailingEmptyLine?: boolean;
 }
 
 export interface InlineSpan {
@@ -377,6 +384,7 @@ export interface AlignedRow {
   rightText: string | null;
   leftInline: InlineSpan[];
   rightInline: InlineSpan[];
+  isAnchor?: boolean;
 }
 
 export interface DiffHunk {
@@ -418,88 +426,369 @@ export async function diffTextFiles(
   });
 }
 
+function splitPreviewLines(text: string, preserveTrailingEmptyLine: boolean): string[] {
+  if (text.length === 0) return [];
+  const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  if (preserveTrailingEmptyLine) {
+    return normalized.split("\n");
+  }
+  const stripped = normalized.endsWith("\n") ? normalized.slice(0, -1) : normalized;
+  return stripped.length === 0 ? [] : stripped.split("\n");
+}
+
+function transformPreviewLine(line: string, options?: Partial<TextDiffOptions>): string {
+  let s = line;
+  if (options?.ignoreWhitespace) s = s.trim();
+  if (options?.ignoreCase) s = s.toLowerCase();
+  return s;
+}
+
+function normalizePreviewAnchors(
+  anchors: AlignmentAnchor[] | undefined,
+  leftLen: number,
+  rightLen: number,
+): AlignmentAnchor[] {
+  if (!anchors || anchors.length === 0) return [];
+  const valid = anchors
+    .filter(
+      (a) =>
+        a.leftLine >= 1 &&
+        a.leftLine <= leftLen &&
+        a.rightLine >= 1 &&
+        a.rightLine <= rightLen,
+    )
+    .sort((a, b) => a.leftLine - b.leftLine || a.rightLine - b.rightLine);
+
+  const result: AlignmentAnchor[] = [];
+  for (const a of valid) {
+    const prev = result[result.length - 1];
+    if (!prev || (a.leftLine > prev.leftLine && a.rightLine > prev.rightLine)) {
+      result.push(a);
+    }
+  }
+  return result;
+}
+
+function computePreviewInlineSpans(
+  leftLine: string,
+  rightLine: string,
+): [InlineSpan[], InlineSpan[]] {
+  let prefix = 0;
+  const minLen = Math.min(leftLine.length, rightLine.length);
+  while (prefix < minLen && leftLine[prefix] === rightLine[prefix]) {
+    prefix++;
+  }
+  let suffix = 0;
+  while (
+    suffix < minLen - prefix &&
+    leftLine[leftLine.length - 1 - suffix] === rightLine[rightLine.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+  const leftSpans: InlineSpan[] = [];
+  const rightSpans: InlineSpan[] = [];
+  if (prefix > 0) {
+    leftSpans.push({ start: 0, end: prefix, changed: false });
+    rightSpans.push({ start: 0, end: prefix, changed: false });
+  }
+  const leftChangedEnd = leftLine.length - suffix;
+  if (leftChangedEnd > prefix) {
+    leftSpans.push({ start: prefix, end: leftChangedEnd, changed: true });
+  }
+  const rightChangedEnd = rightLine.length - suffix;
+  if (rightChangedEnd > prefix) {
+    rightSpans.push({ start: prefix, end: rightChangedEnd, changed: true });
+  }
+  if (suffix > 0) {
+    leftSpans.push({ start: leftChangedEnd, end: leftLine.length, changed: false });
+    rightSpans.push({ start: rightChangedEnd, end: rightLine.length, changed: false });
+  }
+  return [leftSpans, rightSpans];
+}
+
+function diffPreviewSegment(
+  leftLines: string[],
+  rightLines: string[],
+  leftKeys: string[],
+  rightKeys: string[],
+  lStart: number,
+  lEnd: number,
+  rStart: number,
+  rEnd: number,
+  pushRow: (row: AlignedRow) => void,
+) {
+  const n = lEnd - lStart;
+  const m = rEnd - rStart;
+  if (n <= 0 && m <= 0) return;
+
+  // Use DP LCS for segments up to 400x400; fall back to linear pairing on huge segments.
+  if (n * m <= 160_000) {
+    const dp: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        if (leftKeys[lStart + i] === rightKeys[rStart + j]) {
+          dp[i][j] = dp[i + 1][j + 1] + 1;
+        } else {
+          dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+    }
+
+    let i = 0;
+    let j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && leftKeys[lStart + i] === rightKeys[rStart + j]) {
+        pushRow({
+          kind: "equal",
+          leftLineNumber: lStart + i + 1,
+          rightLineNumber: rStart + j + 1,
+          leftText: leftLines[lStart + i],
+          rightText: rightLines[rStart + j],
+          leftInline: [],
+          rightInline: [],
+          isAnchor: false,
+        });
+        i++;
+        j++;
+      } else {
+        const delIndices: number[] = [];
+        const insIndices: number[] = [];
+        while (
+          (i < n || j < m) &&
+          !(i < n && j < m && leftKeys[lStart + i] === rightKeys[rStart + j])
+        ) {
+          if (i < n && (j >= m || dp[i + 1][j] >= dp[i][j + 1])) {
+            delIndices.push(lStart + i);
+            i++;
+          } else if (j < m) {
+            insIndices.push(rStart + j);
+            j++;
+          }
+        }
+        if (delIndices.length > 0 && insIndices.length > 0) {
+          const maxLen = Math.max(delIndices.length, insIndices.length);
+          for (let k = 0; k < maxLen; k++) {
+            const li = delIndices[k];
+            const ri = insIndices[k];
+            if (li !== undefined && ri !== undefined) {
+              const [lSpans, rSpans] = computePreviewInlineSpans(leftLines[li], rightLines[ri]);
+              pushRow({
+                kind: "replace",
+                leftLineNumber: li + 1,
+                rightLineNumber: ri + 1,
+                leftText: leftLines[li],
+                rightText: rightLines[ri],
+                leftInline: lSpans,
+                rightInline: rSpans,
+                isAnchor: false,
+              });
+            } else if (li !== undefined) {
+              pushRow({
+                kind: "replace",
+                leftLineNumber: li + 1,
+                rightLineNumber: null,
+                leftText: leftLines[li],
+                rightText: null,
+                leftInline: [],
+                rightInline: [],
+                isAnchor: false,
+              });
+            } else if (ri !== undefined) {
+              pushRow({
+                kind: "replace",
+                leftLineNumber: null,
+                rightLineNumber: ri + 1,
+                leftText: null,
+                rightText: rightLines[ri],
+                leftInline: [],
+                rightInline: [],
+                isAnchor: false,
+              });
+            }
+          }
+        } else {
+          for (const li of delIndices) {
+            pushRow({
+              kind: "delete",
+              leftLineNumber: li + 1,
+              rightLineNumber: null,
+              leftText: leftLines[li],
+              rightText: null,
+              leftInline: [],
+              rightInline: [],
+              isAnchor: false,
+            });
+          }
+          for (const ri of insIndices) {
+            pushRow({
+              kind: "insert",
+              leftLineNumber: null,
+              rightLineNumber: ri + 1,
+              leftText: null,
+              rightText: rightLines[ri],
+              leftInline: [],
+              rightInline: [],
+              isAnchor: false,
+            });
+          }
+        }
+      }
+    }
+    return;
+  }
+
+  const maxLen = Math.max(n, m);
+  for (let k = 0; k < maxLen; k++) {
+    const li = k < n ? lStart + k : undefined;
+    const ri = k < m ? rStart + k : undefined;
+    if (li !== undefined && ri !== undefined) {
+      if (leftKeys[li] === rightKeys[ri]) {
+        pushRow({
+          kind: "equal",
+          leftLineNumber: li + 1,
+          rightLineNumber: ri + 1,
+          leftText: leftLines[li],
+          rightText: rightLines[ri],
+          leftInline: [],
+          rightInline: [],
+          isAnchor: false,
+        });
+      } else {
+        const [lSpans, rSpans] = computePreviewInlineSpans(leftLines[li], rightLines[ri]);
+        pushRow({
+          kind: "replace",
+          leftLineNumber: li + 1,
+          rightLineNumber: ri + 1,
+          leftText: leftLines[li],
+          rightText: rightLines[ri],
+          leftInline: lSpans,
+          rightInline: rSpans,
+          isAnchor: false,
+        });
+      }
+    } else if (li !== undefined) {
+      pushRow({
+        kind: "delete",
+        leftLineNumber: li + 1,
+        rightLineNumber: null,
+        leftText: leftLines[li],
+        rightText: null,
+        leftInline: [],
+        rightInline: [],
+        isAnchor: false,
+      });
+    } else if (ri !== undefined) {
+      pushRow({
+        kind: "insert",
+        leftLineNumber: null,
+        rightLineNumber: ri + 1,
+        leftText: null,
+        rightText: rightLines[ri],
+        leftInline: [],
+        rightInline: [],
+        isAnchor: false,
+      });
+    }
+  }
+}
+
 export async function diffTextStrings(
   leftText: string,
   rightText: string,
   options?: Partial<TextDiffOptions>,
 ): Promise<TextDiffResult> {
   if (!isTauriRuntime()) {
-    const leftLines = leftText.split(/\r?\n/);
-    const rightLines = rightText.split(/\r?\n/);
+    const preserve = Boolean(options?.preserveTrailingEmptyLine);
+    const leftLines = splitPreviewLines(leftText, preserve);
+    const rightLines = splitPreviewLines(rightText, preserve);
+    const leftKeys = leftLines.map((l) => transformPreviewLine(l, options));
+    const rightKeys = rightLines.map((r) => transformPreviewLine(r, options));
+    const anchors = normalizePreviewAnchors(options?.anchors, leftLines.length, rightLines.length);
+
     const rows: AlignedRow[] = [];
     const hunks: DiffHunk[] = [];
-    const maxLen = Math.max(leftLines.length, rightLines.length);
     let equalLines = 0;
     let changedHunks = 0;
+    let currentHunkStart = 0;
+    let currentHunkKind: DiffHunkKind | null = null;
 
-    for (let i = 0; i < maxLen; i++) {
-      const l = leftLines[i];
-      const r = rightLines[i];
-      if (l !== undefined && r !== undefined) {
-        if (l === r) {
-          equalLines++;
-          rows.push({
-            kind: "equal",
-            leftLineNumber: i + 1,
-            rightLineNumber: i + 1,
-            leftText: l,
-            rightText: r,
-            leftInline: [],
-            rightInline: [],
-          });
-        } else {
-          changedHunks++;
+    const pushRow = (row: AlignedRow) => {
+      const rowIdx = rows.length;
+      if (row.kind === "equal") equalLines++;
+      if (currentHunkKind !== null) {
+        if (currentHunkKind !== row.kind) {
           hunks.push({
-            id: changedHunks,
-            kind: "replace",
-            startRow: rows.length,
-            endRow: rows.length,
+            id: hunks.length,
+            kind: currentHunkKind,
+            startRow: currentHunkStart,
+            endRow: rowIdx - 1,
           });
-          rows.push({
-            kind: "replace",
-            leftLineNumber: i + 1,
-            rightLineNumber: i + 1,
-            leftText: l,
-            rightText: r,
-            leftInline: [{ start: 0, end: l.length, changed: true }],
-            rightInline: [{ start: 0, end: r.length, changed: true }],
-          });
+          if (currentHunkKind !== "equal") changedHunks++;
+          currentHunkStart = rowIdx;
+          currentHunkKind = row.kind;
         }
-      } else if (l !== undefined) {
-        changedHunks++;
-        hunks.push({
-          id: changedHunks,
-          kind: "delete",
-          startRow: rows.length,
-          endRow: rows.length,
-        });
-        rows.push({
-          kind: "delete",
-          leftLineNumber: i + 1,
-          rightLineNumber: null,
-          leftText: l,
-          rightText: null,
-          leftInline: [{ start: 0, end: l.length, changed: true }],
-          rightInline: [],
-        });
-      } else if (r !== undefined) {
-        changedHunks++;
-        hunks.push({
-          id: changedHunks,
-          kind: "insert",
-          startRow: rows.length,
-          endRow: rows.length,
-        });
-        rows.push({
-          kind: "insert",
-          leftLineNumber: null,
-          rightLineNumber: i + 1,
-          leftText: null,
-          rightText: r,
+      } else {
+        currentHunkStart = rowIdx;
+        currentHunkKind = row.kind;
+      }
+      rows.push(row);
+    };
+
+    let prevL = 0;
+    let prevR = 0;
+    for (const anchor of anchors) {
+      const lIdx = anchor.leftLine - 1;
+      const rIdx = anchor.rightLine - 1;
+      diffPreviewSegment(leftLines, rightLines, leftKeys, rightKeys, prevL, lIdx, prevR, rIdx, pushRow);
+
+      if (leftKeys[lIdx] === rightKeys[rIdx]) {
+        pushRow({
+          kind: "equal",
+          leftLineNumber: anchor.leftLine,
+          rightLineNumber: anchor.rightLine,
+          leftText: leftLines[lIdx],
+          rightText: rightLines[rIdx],
           leftInline: [],
-          rightInline: [{ start: 0, end: r.length, changed: true }],
+          rightInline: [],
+          isAnchor: true,
+        });
+      } else {
+        const [lSpans, rSpans] = computePreviewInlineSpans(leftLines[lIdx], rightLines[rIdx]);
+        pushRow({
+          kind: "replace",
+          leftLineNumber: anchor.leftLine,
+          rightLineNumber: anchor.rightLine,
+          leftText: leftLines[lIdx],
+          rightText: rightLines[rIdx],
+          leftInline: lSpans,
+          rightInline: rSpans,
+          isAnchor: true,
         });
       }
+      prevL = lIdx + 1;
+      prevR = rIdx + 1;
+    }
+
+    diffPreviewSegment(
+      leftLines,
+      rightLines,
+      leftKeys,
+      rightKeys,
+      prevL,
+      leftLines.length,
+      prevR,
+      rightLines.length,
+      pushRow,
+    );
+
+    if (rows.length > 0 && currentHunkKind !== null) {
+      hunks.push({
+        id: hunks.length,
+        kind: currentHunkKind,
+        startRow: currentHunkStart,
+        endRow: rows.length - 1,
+      });
+      if (currentHunkKind !== "equal") changedHunks++;
     }
 
     return {
@@ -528,10 +817,26 @@ export async function copyTextHunk(
   options?: Partial<TextDiffOptions>,
 ): Promise<[string, string]> {
   if (!isTauriRuntime()) {
-    if (direction === "leftToRight") {
-      return [leftText, leftText];
+    const diff = await diffTextStrings(leftText, rightText, options);
+    const hunk = diff.hunks.find((h) => h.id === hunkId);
+    if (!hunk) return [leftText, rightText];
+    const rows = diff.rows.map((r) => ({ ...r }));
+    for (let i = hunk.startRow; i <= hunk.endRow && i < rows.length; i++) {
+      if (direction === "leftToRight") {
+        rows[i].rightText = rows[i].leftText;
+      } else {
+        rows[i].leftText = rows[i].rightText;
+      }
     }
-    return [rightText, rightText];
+    const newLeft = rows
+      .filter((r) => r.leftText !== null)
+      .map((r) => r.leftText as string)
+      .join("\n");
+    const newRight = rows
+      .filter((r) => r.rightText !== null)
+      .map((r) => r.rightText as string)
+      .join("\n");
+    return [newLeft, newRight];
   }
   return invoke<[string, string]>("copy_text_hunk_cmd", {
     leftText,
@@ -966,4 +1271,14 @@ export async function pickPath(
     return null;
   }
   return invoke<string | null>("pick_path_cmd", { kind, title });
+}
+
+export async function pickSavePath(
+  title?: string,
+  defaultName?: string,
+): Promise<string | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<string | null>("pick_save_path_cmd", { title, defaultName });
 }

@@ -264,6 +264,29 @@ Each milestone produces a working, testable increment and introduces a focused s
   - Layout Spacing & Hex Column Polish (`QoL-005`): Increased pane gaps and 8-byte hex column grouping spacing in `HexCompareView` and comparison interfaces.
 - **Verification:** `npm --prefix ui test` and `npm --prefix ui run build` pass successfully.
 
+### Milestone 7: Live Editable Text Panes, Scratchpad Compare & Manual Alignment
+- **Objectives & Highlights:**
+  - **Resolves & Upgrades `QoL-003` (from Milestone 6):** Replaces the read-only diff table in `TextCompareView` with always-editable, synchronized side-by-side live editors (**CodeMirror 6**) supporting full multi-line selection, copy/paste, IME input, syntax highlighting, and viewport virtualization.
+  - **On-the-Fly Live Comparison:** Continuously re-diffs Left and Right panes as the user types using debounced Rust IPC (`150–250 ms`) guarded by monotonic request IDs (discarding stale out-of-order responses), with an optional path to Rust-side session buffers + edit deltas for very large files (50k+ lines).
+  - **Scratchpad & Mixed-Mode Paste Compare:** Both panes start mounted and editable with no files required—users can paste text directly into Left and/or Right panes (or compare a file on disk against pasted text) and optionally persist untitled buffers via a native **Save As…** dialog.
+  - **User-Adjustable Text Alignment (Manual Sync Anchors):** Users can pin any Left line to any Right line so the diff engine partitions the documents and restarts matching cleanly from each anchor point—automatically tracking anchor line shifts as edits occur above them.
+- **Deliverables:**
+  - **Rust Anchored Diff Engine (`comparepp-diff` + `src-tauri`):**
+    - Add `AlignmentAnchor { left_line, right_line }` (1-based) with monotonic, non-crossing validation.
+    - Partition `diff_text` into independent segments split at each anchor, emitting pinned rows (`is_anchor: true`) with inline character diffs and restarting matching after every anchor.
+    - Preserve trailing empty lines in line splitting so pressing `Enter` at EOF behaves naturally during live editing.
+    - Update `copy_hunk`, `diff_text_strings_cmd`, and `copy_text_hunk_cmd` to accept anchors, and add `pick_save_path_cmd` (`rfd::FileDialog::save_file()`) for saving scratchpad buffers.
+  - **Synchronized Live Dual Editor UI (`ui/src/views/TextCompare/`):**
+    - Integrate dual synchronized **CodeMirror 6** (`EditorView`) panes with diff line/inline decorations and block spacer widgets (`Decoration.widget`) for aligned phantom gaps and synchronized scrolling.
+    - Keep both panes mounted and editable on tab open (supporting fileless scratchpad and mixed file + clipboard workflows) with *"Untitled (Scratchpad)"* labels and Save-As fallback when no path is set.
+    - Wire debounced live re-diffing, hunk copy arrows, and unified Undo/Redo preserving both text and alignment anchors.
+  - **Interactive Alignment Controls & Drift Tracking:**
+    - Add two-click *"Align With…"* gutter/context action (select Left line → click target Right line), anchor pin indicators with one-click unpin, and a toolbar *"Clear Alignments"* action.
+    - Automatically shift anchor line numbers when lines are inserted or deleted above pinned rows (via CodeMirror `ChangeSet.mapPos()` / line-delta mapping) and remove anchors when a pinned line is deleted.
+- **Verification:**
+  - Rust unit tests covering single/multiple anchors, crossing-anchor rejection/normalization, trailing empty lines, and anchor-aware `copy_hunk` (`cargo test -p comparepp-diff`).
+  - Frontend tests (`npm --prefix ui test`, `npm --prefix ui run build`) and interactive verification of fileless paste compare, live typing re-diff, manual alignment pinning/unpinning, anchor drift during edits, Undo/Redo, and Save As.
+
 ---
 
 ## 6. Local Environment Setup Notes (Windows)
